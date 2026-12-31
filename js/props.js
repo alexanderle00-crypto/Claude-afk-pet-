@@ -2,17 +2,49 @@
 import { rr, poly, oval, path, lin, form, box, shadow, strokeLine, curve, tone, css, weave, leaf, TAU } from './util.js';
 import { KX, F } from './layout.js';
 
-/** Laptop in side view on the desk. open 0..1 */
-export function laptop(g, open, glow) {
-  g.save(); g.translate(224, 330);
-  shadow(g, 30, 1, 36, 3, 0.4);
-  form(g, poly([[0, -3.6], [52, -3.6], [58, 0], [-3, 0]]), [-3, -4, 61, 4], '#cfc3b4', { hi: 0.3, lw: 0.8 });
-  if (open > 0.3) { g.fillStyle = css('#5b4c46', 0.75); g.fill(poly([[6, -3], [42, -3], [45, -1.3], [4, -1.3]])); }
-  g.translate(52, -3.5); g.rotate(-Math.PI + 0.05 + open * 1.86);
-  // The lid is seen at a slant: a thin wedge of screen faces the chair.
-  const p = poly([[0, 0], [47, -1.5], [47, -4.5 - open * 4], [0, -2.8]]);
-  form(g, p, [0, -9, 47, 9], '#b9ab9b', { hi: 0.2, lw: 0.8 });
-  if (open > 0.4) { g.fillStyle = css(glow > 0.05 ? '#dfeaff' : '#4a4752', 0.95); g.fill(poly([[4, -3.6], [45, -5.4], [45, -8], [4, -3.9]])); }
+const LX = 232, LW = 112, LH = 62; // laptop centre, lid width and height
+/** The laptop, screen towards us. open 0..1 swings the lid up. */
+export function laptop(g, open) {
+  g.save(); g.translate(LX, 325);
+  shadow(g, 0, 7, 74, 5, 0.35);
+  // keyboard deck, seen from slightly above
+  form(g, poly([[-56, 0], [56, 0], [62, 9], [-62, 9]]), [-62, 0, 124, 9], '#cfc3b4', { hi: 0.3, lw: 0.8 });
+  box(g, -62, 8.4, 124, 2.6, 1.2, '#a99c8c', { lw: 0.6 });
+  if (open > 0.2) { g.fillStyle = css('#4a3f3c', 0.85); g.fill(poly([[-50, 1.2], [50, 1.2], [53, 6], [-53, 6]])); g.fillStyle = css('#8a7c74', 0.8); for (let r = 0; r < 3; r++) for (let i = 0; i < 15; i++) g.fillRect(-49.4 - r * 0.8 + i * (6.66 + r * 0.1), 1.7 + r * 1.45, 5.4, 0.9); g.fillStyle = css('#b5a898', 0.9); g.fillRect(-9, 6.7, 18, 1.6); }
+  const h = LH * Math.sin(open * Math.PI / 2);
+  if (h > 2) { box(g, -LW / 2, -h, LW, h + 0.5, [4, 4, 1, 1], '#4a4044', { hi: 0.16, lw: 1 }); g.fillStyle = '#211d27'; g.fill(rr(-LW / 2 + 3, -h + 3, LW - 6, Math.max(0, h - 6), 1.5)); }
+  else form(g, poly([[-56, -1.5], [56, -1.5], [62, 7], [-62, 7]]), [-62, -2, 124, 9], '#b9ab9b', { hi: 0.26, lw: 0.8 });
+  g.restore();
+}
+
+/* The code on the screen: made-up lines, but always the same ones in the same order. */
+const INK = { k: '#e58a66', f: '#e9c178', s: '#a9bd84', v: '#e9dcc6', c: '#85798a', n: '#8fb3d6' };
+const CODE = [
+  'c:// tiny life', 'k:import |v:{ coffee } |k:from |s:"kitchen"', 'k:import |v:{ nap } |k:from |s:"bed"', '',
+  'k:const |v:mood = |s:"cozy"', 'k:let |v:cups = |n:0', '', 'k:async function |f:morning|v:() {', '  k:await |f:stretch|v:()', '  k:while |v:(cups < |n:2|v:) {', '    k:await |f:brew|v:(coffee)', '    v:cups++', '  v:}', '  k:return |s:"ok, ready"', 'v:}', '',
+  'c:// do not touch. it works', 'k:function |f:fixBug|v:(bug) {', '  k:if |v:(bug.tiny) |k:return', '  v:bug.|f:hug|v:()', '  k:return |f:fixBug|v:(bug.next)', 'v:}', '', 'k:for |v:(|k:const |v:day |k:of |v:week) {', '  k:await |f:morning|v:()', '  f:work|v:(day, { snacks: |n:3 |v:})', '  k:if |v:(day.rainy) |f:nap|v:(|n:20|v:)', '  f:water|v:(plants)', 'v:}', '',
+  'c:// just one more thing', 'k:export default |v:{', '  v:name: |s:"claw\'d"|v:,', '  v:hugs: |n:Infinity|v:,', 'v:}', '',
+].map((l) => { const pad = l.length - l.trimStart().length; const parts = l.trim() ? l.trim().split('|').map((p) => [INK[p[0]], p.slice(2)]) : []; return { pad, parts, len: pad + parts.reduce((n, [, t]) => n + t.length, 0) + 1 }; });
+/** typed = characters written so far. Drawn after lighting, because a screen makes its own light. */
+export function codeScreen(g, t, a, typed, ok) {
+  const x = LX - LW / 2 + 3, w = LW - 6, h = LH - 6, y = 325 - LH + 3, row = 6, rows = 8;
+  g.save(); g.clip(rr(x, y, w, h, 1.5)); g.globalAlpha = a;
+  g.fillStyle = '#2a2530'; g.fillRect(x, y, w, h);
+  g.fillStyle = '#38313d'; g.fillRect(x, y, w, 4.6); ['#e58a66', '#e9c178', '#a9bd84'].forEach((c, i) => { g.fillStyle = c; g.fill(oval(x + 3 + i * 3.2, y + 2.3, 0.95)); });
+  g.fillStyle = css('#e9dcc6', 0.16); g.fillRect(x + 15, y + 1, 21, 3.6); g.fillStyle = '#231f29'; g.fillRect(x, y + 4.6, 7, h);
+  // find the line being written
+  const total = CODE.reduce((n, l) => n + l.len, 0), base = Math.floor(typed / total) * CODE.length; let left = typed % total, line = 0; while (left >= CODE[line].len) left -= CODE[line++].len;
+  const cur = base + line, first = Math.max(0, cur - rows + 1);
+  g.font = '500 5px ui-monospace, Menlo, Consolas, monospace'; g.textBaseline = 'middle';
+  for (let i = first; i <= cur; i++) {
+    const L = CODE[i % CODE.length], ly = y + 8.6 + (i - first) * row; let n = i === cur ? Math.floor(left) : 1e9, cx = x + 9.5 + L.pad * 2.9;
+    if (i === cur) { g.fillStyle = css('#fff', 0.06); g.fillRect(x + 7, ly - row / 2, w, row); }
+    g.fillStyle = css('#85798a', 0.8); g.fillRect(x + 2.4, ly - 0.5, i % 10 ? 2 : 3, 1);
+    n -= L.pad; for (const [c, s] of L.parts) { if (n <= 0) break; const q = s.slice(0, n); g.fillStyle = c; g.fillText(q, cx, ly); cx += g.measureText(q).width; n -= s.length; }
+    if (i === cur && t % 1 < 0.6) { g.fillStyle = '#f6e7cd'; g.fillRect(cx + 0.3, ly - 2.1, 1.1, 4.2); }
+  }
+  if (ok > 0) { g.globalAlpha = a * Math.min(1, ok * 3); g.fillStyle = '#5f7a4c'; g.fill(rr(x + w - 37, y + h - 10, 34, 7.4, 2)); g.fillStyle = '#f3ecd6'; g.fillText('tests pass', x + w - 34, y + h - 6.2); }
+  g.globalAlpha = a * 0.07; g.fillStyle = '#fff'; g.fill(poly([[x + 52, y], [x + 70, y], [x + 40, y + h], [x + 22, y + h]]));
   g.restore();
 }
 

@@ -308,31 +308,45 @@ function deskCorner(g, k, o, wood, dark) {
     for (const [x, y, a, l] of [[34, 264, -1.9, 44], [34, 264, -1.1, 40], [35, 274, -2.7, 40], [36, 282, -0.35, 34], [56, 286, -1.2, 34], [56, 288, -0.25, 34], [54, 298, 0.35, 28], [18, 302, -2.5, 30], [19, 304, -1.7, 32], [22, 310, 2.8, 26], [38, 300, -0.8, 30]]) leaf(g, x, y, a, l, l * 0.27, mix('#6f7f55', '#9ba06a', ((x * 7) % 10) / 14));
     form(g, poly([[20, 358], [64, 358], [58, 398], [26, 398]]), [20, 358, 44, 40], '#d9c3a0', { tex: weave(12, 0.22) }); box(g, 17, 354, 50, 8, 3, '#e4d1ae', { tex: weave(13, 0.2) });
   }
-  /* chair */
-  shadow(g, 150, 408, 48, 8, 0.5);
-  strokeLine(g, [[150, 372], [150, 396]], '#5c3b2c', 5); strokeLine(g, [[150, 396], [120, 405]], '#5c3b2c', 4.4); strokeLine(g, [[150, 396], [180, 405]], '#5c3b2c', 4.4); strokeLine(g, [[150, 394], [150, 408]], '#4c3025', 4.4);
-  for (const [x, y] of [[119, 407], [181, 407], [150, 410]]) form(g, oval(x, y, 4), [x - 4, y - 4, 8, 8], '#4a2f26', {});
-  form(g, path('M96 292 q0 -16 14 -16 q13 0 14 16 l4 66 q-16 7 -28 -2z'), [96, 276, 32, 86], '#9a7a56', { hi: 0.2, tex: weave(41, 0.13) });
-  curve(g, 'M110 284 q3 34 5 66', css('#5a3a28', 0.3), 1);
-  box(g, 100, 355, 98, 17, 8, '#a68560', { hi: 0.24, tex: weave(42, 0.13) });
-  /* desk */
-  shadow(g, 286, 399, 112, 9, 0.5);
-  box(g, 206, 338, 9, 58, 1.5, wood, { tex: grain(51, 'v', 0.2) }); box(g, 192, 336, 9, 64, 1.5, dark, { tex: grain(52, 'v', 0.2) });
-  box(g, 304, 336, 78, 62, 2, wood, { tex: grain(53, 'h', 0.18) });
-  for (const y of [341, 360, 379]) { box(g, 309, y, 68, 16, 1.5, '#b88058', { lw: 0.8, tex: grain(y + 1, 'h', 0.16) }); box(g, 337, y + 6, 12, 3, 1.4, '#e0b777', { lw: 0.6 }); }
-  g.fillStyle = css('#2c130c', 0.28); g.fillRect(200, 337, 186, 5);
-  form(g, poly([[192, 326], [382, 326], [390, 332], [186, 332]]), [186, 326, 204, 6], '#c48f62', { hi: 0.3, lo: 0, tex: grain(54, 'h', 0.22, 1.6) });
-  box(g, 185, 331.5, 206, 7, 1.5, '#a96f47', { tex: grain(55, 'h', 0.22) });
+  /* desk: its back edge touches the wall, so we look over a shoulder at the screen */
+  shadow(g, 258, 400, 142, 9, 0.5);
+  box(g, 140, 340, 9, 52, 1.5, dark, { tex: grain(51, 'v', 0.2) }); box(g, 126, 340, 10, 60, 1.5, wood, { tex: grain(52, 'v', 0.2) });
+  g.fillStyle = css('#2c130c', 0.16); g.fillRect(150, 343, 154, 50);
+  box(g, 304, 340, 78, 58, 2, wood, { tex: grain(53, 'h', 0.18) });
+  for (const y of [346, 363, 380]) { box(g, 309, y, 68, 15, 1.5, '#b88058', { lw: 0.8, tex: grain(y + 1, 'h', 0.16) }); box(g, 337, y + 6, 12, 3, 1.4, '#e0b777', { lw: 0.6 }); }
+  g.fillStyle = css('#2c130c', 0.28); g.fillRect(136, 343, 250, 5);
+  form(g, poly([[134, 316], [382, 316], [392, 337], [122, 337]]), [122, 316, 270, 21], '#c48f62', { hi: 0.3, lo: 0, tex: grain(54, 'h', 0.22, 2.2) });
+  box(g, 120, 336.5, 274, 7.5, 1.5, '#a96f47', { tex: grain(55, 'h', 0.22) });
+  // a mat under the laptop
+  form(g, poly([[170, 322], [294, 322], [303, 335], [161, 335]]), [161, 322, 142, 13], '#7f8160', { hi: 0.12, lw: 0.7, tex: weave(56, 0.14) });
   /* things on the desk */
+  picture(g, k, 139, 297, 21, 25, '#c79a68', scenes.spark, -0.05); 
   box(g, 356, 318, 28, 5, 1, '#7f8160', { lw: 0.7 }); box(g, 358, 312.5, 25, 5.5, 1, '#d9a066', { lw: 0.7 }); box(g, 357, 308, 22, 4.5, 1, '#6a5260', { lw: 0.7 });
   form(g, rr(312, 311, 12, 16, 2), [312, 311, 12, 16], '#cf8a64', {});
   strokeLine(g, [[315, 311], [312, 297]], '#d9b25f', 1.7); strokeLine(g, [[318, 311], [319, 294]], '#6a5260', 1.7); strokeLine(g, [[321, 311], [326, 299]], '#7f8160', 1.7);
   if (o.plants) { pot(g, 369, 308, 11, 8, '#efe1c6'); bushy(g, 369, 300, 21, 7, 12, '#8f9a72', 1.3, 0.4); }
+  chairBase(g);
   /* desk lamp */
   form(g, oval(340, 326, 12, 3.4), [328, 322, 24, 7], '#8a5a3c', {});
   strokeLine(g, [[340, 324], [350, 290], [334, 264]], '#6b4330', 3); strokeLine(g, [[340, 323], [349.4, 290], [334, 264]], css('#e8b98a', 0.5), 0.9);
   form(g, oval(350, 290, 3), [347, 287, 6, 6], '#c79a68', {});
   g.save(); g.translate(333, 262); g.rotate(0.5); form(g, path('M-7 -9 q7 -5 14 0 l8 19 q-15 6 -30 0z'), [-15, -14, 30, 30], '#c96f49', { hi: 0.22 }); g.restore();
+}
+
+/** The chair is pulled out towards us: base and seat behind the sitter, backrest in front. */
+function chairBase(g) {
+  const x = 232;
+  shadow(g, x, 432, 52, 8, 0.5);
+  strokeLine(g, [[x, 404], [x, 424]], '#5c3b2c', 5.5); strokeLine(g, [[x, 422], [x - 32, 431]], '#5c3b2c', 4.6); strokeLine(g, [[x, 422], [x + 32, 431]], '#5c3b2c', 4.6); strokeLine(g, [[x, 420], [x, 435]], '#4c3025', 4.6);
+  for (const [cx, cy] of [[x - 33, 433], [x + 33, 433], [x, 436]]) form(g, oval(cx, cy, 4.2), [cx - 4, cy - 4, 8, 8], '#4a2f26', {});
+  box(g, x - 48, 397, 96, 14, 7, '#a68560', { hi: 0.24, tex: weave(42, 0.13) });
+}
+export function paintChairBack(g) {
+  const x = 232;
+  for (const s of [-1, 1]) box(g, x + s * 17 - 2.5, 388, 5, 16, 1.5, '#6b4330', { lw: 0.8 });
+  box(g, x - 34, 361, 68, 32, 13, '#9a7a56', { hi: 0.26, lo: 0.2, tex: weave(41, 0.13) });
+  curve(g, `M${x - 24} 368 q24 -4 48 0`, css('#fff1d8', 0.35), 1.4); curve(g, `M${x - 25} 386 q25 4 50 0`, css('#4a2618', 0.25), 1.2);
+  for (const dx of [-12, 12]) { g.fillStyle = css('#4a2618', 0.4); g.fill(oval(x + dx, 377, 1.6)); }
 }
 
 function camera(g, x, base) {

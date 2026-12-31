@@ -26,7 +26,7 @@ export class UI {
   open(view) { this.view = view; $('toast').classList.remove('on'); this.draw(); root.classList.add('open'); $('panel').inert = false; $('panelBody').scrollTop = 0; $('btnClose').focus({ preventScroll: true }); this.wake(); }
   close() { if (!root.classList.contains('open')) return; root.classList.remove('open'); $('panel').inert = true; this.view = null; document.activeElement?.blur(); this.wake(1500); }
   refresh() { $('btnAuto').hidden = this.app.S.auto; if (this.view) this.draw(); }
-  draw() { const b = $('panelBody'), y = b.scrollTop; $('panelTitle').textContent = this.view === 'do' ? `What should ${this.app.S.name || 'Pip'} do?` : 'Settings'; b.replaceChildren(...(this.view === 'do' ? this.doing() : this.settings())); b.scrollTop = y; }
+  draw() { const b = $('panelBody'), y = b.scrollTop; $('panelTitle').textContent = this.view === 'do' ? `What should ${this.app.S.name || "Claw'd"} do?` : 'Settings'; b.replaceChildren(...(this.view === 'do' ? this.doing() : this.settings())); b.scrollTop = y; }
 
   doing() {
     const { S, brain, choose, now } = this.app, b = blockAt(S.schedule, now());
@@ -54,7 +54,7 @@ export class UI {
     }
     sw('dim', 'Dim while asleep', 'A darker screen at night, once it has gone to bed');
     h2('Sound'); sw('sound', 'Sound effects', 'Footsteps, typing, the coffee machine'); sw('music', 'Lo-fi radio', 'Or tap the little radio on the bookcase'); if (S.sound || S.music) p('If you hear nothing, check the silent switch, then tap the room once.');
-    h2('Character'); out.push(el('label', { className: 'row' }, el('span', {}, 'Name'), el('input', { type: 'text', id: 'set-name', value: S.name, maxLength: 14, autocomplete: 'off', onchange: (e) => redo('name', e.target.value.trim() || 'Pip') })));
+    h2('Character'); out.push(el('label', { className: 'row' }, el('span', {}, 'Name'), el('input', { type: 'text', id: 'set-name', value: S.name, maxLength: 14, autocomplete: 'off', onchange: (e) => redo('name', e.target.value.trim() || "Claw'd") })));
     label('Colour'); dots('color', Object.entries(COLORS)); label('On its head'); chips('hat', [['none', 'Nothing'], ['sprout', 'Sprout'], ['beanie', 'Beanie'], ['beret', 'Beret'], ['bow', 'Bow'], ['headphones', 'Headphones']]); sw('glasses', 'Glasses'); sw('scarf', 'Scarf');
     h2('Rooms'); label('Walls'); dots('wall', Object.entries(WALLS).map(([k, v]) => [k, v[0]])); label('Rug'); dots('rug', Object.entries(RUGS).map(([k, v]) => [k, v[0]])); label('Blanket'); dots('blanket', Object.entries(BLANKETS).map(([k, v]) => [k, v[0]]));
     sw('fairy', 'Fairy lights'); sw('plants', 'Plants'); sw('posters', 'Pictures and photos');

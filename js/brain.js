@@ -195,15 +195,16 @@ export class Brain {
       if (!st.laptopT) { this.play('type'); st.laptopT = 1; this.sfx('click'); yield 1; if (!asked) this.maybe(LINES.work, 0.7); }
       C.headphones = this.phones ??= chance(0.4);
       for (let i = asked ? 4 : 3; i-- > 0;) {
-        this.play('type'); let n = 0, left = rand(9, 22); yield (dt) => { left -= dt; n += dt; if (n > 0.13) { n = rand(-0.08, 0.03); this.sfx('key'); } return left <= 0; };
+        this.play('type'); let n = 0, left = rand(9, 22); yield (dt) => { left -= dt; n += dt; st.typed = (st.typed || 0) + dt * 7.5; if (n > 0.13) { n = rand(-0.08, 0.03); this.sfx('key'); } return left <= 0; };
         const r = Math.random();
         if (r < 0.26 && st.deskCup) { st.deskCup = 0; C.held = 'mug'; yield* this.sips(1); C.held = null; st.deskCup = chance(0.85) ? 1 : 0; }
-        else if (r < 0.5) { this.play('think'); this.maybe(LINES.working, 0.3); yield rand(2.5, 5); }
+        else if (r < 0.5) { this.play('ponder'); this.maybe(LINES.working, 0.3); yield rand(2.5, 5); }
         else if (r < 0.6) yield* this.anim('stretch', 2.7);
         else if (r < 0.66) yield* this.anim('yawn', 2.3);
-        else if (r < 0.72) { this.replay('jump'); this.sfx('happy'); this.maybe(['it works!', 'yes!!'], 0.6); yield 1.24; }
+        else if (r < 0.72) { st.ok = 1.6; yield 0.7; this.replay('jump'); this.sfx('happy'); this.maybe(['it works!', 'yes!!'], 0.6); yield 1.24; }
         else if (r < 0.76) { this.play('nod'); yield 7.6; this.replay('startled'); this.maybe(['i was not asleep'], 0.8); yield 1.1; }
-        else { this.play('sit'); yield rand(1.5, 4); }
+        else if (r < 0.88) { this.play('glance'); yield rand(1.4, 2.6); }
+        else { this.play('look'); yield rand(1.5, 3.5); }
       }
       C.headphones = false; if (chance(0.3)) this.phones = undefined;
     } },
@@ -291,7 +292,7 @@ export class Brain {
       *intro() { yield* this.acts.coffee.run.call(this); yield* this.go('table'); yield* this.sips(3); this.C.held = null; yield* this.acts.breakfast.run.call(this); },
       *loop() { yield* this.choose({ drink: 3, breakfast: 1.6, sofa: 1.4, nothing: 1, plants: 0.8, wander: 0.8, odd: 0.4 }); } },
     ready: { at: 'mirror', *intro() { yield* this.acts.ready.run.call(this); }, *loop() { yield* this.choose({ ready: 2, bedsit: 1, wander: 1.4, stretch: 1, window: 1, read: 0.8, odd: 0.4 }); } },
-    work: { at: 'desk', settle() { this.W.s.laptopT = this.W.s.laptop = 1; this.W.s.deskCup = chance(0.7) ? 1 : 0; this.busy = 'desk'; this.status = 'working'; this.C.anim = 'type'; },
+    work: { at: 'desk', settle() { this.W.s.laptopT = this.W.s.laptop = 1; this.W.s.typed ??= rand(300, 500) | 0; this.W.s.deskCup = chance(0.7) ? 1 : 0; this.busy = 'desk'; this.status = 'working'; this.C.anim = 'type'; },
       *intro() { if (!this.W.s.deskCup && chance(0.6)) yield* this.acts.coffee.run.call(this); },
       *loop() {
         for (let i = 0; i < 3 + rand(3); i++) yield* this.acts.work.run.call(this);
@@ -301,7 +302,7 @@ export class Brain {
       } },
     lunch: { at: 'table', *intro() { this.closeUp(); yield* this.acts.lunch.run.call(this); }, *loop() { yield* this.choose({ sofa: 2, drink: 1.5, tv: 1, nothing: 1, plants: 1, wander: 1, clean: 0.7, snack: 0.8 }); } },
     finish: { at: 'sofa', from: 'desk',
-      *intro() { if (this.C.at === 'desk') { this.W.s.laptopT = 0; this.sfx('click'); this.play('sit'); yield 0.9; } this.closeUp(); this.say(LINES.done, true); yield* this.leave(); yield* this.anim('stretch', 2.8); yield* this.acts.sofa.run.call(this); },
+      *intro() { if (this.C.at === 'desk') { this.play('type'); yield 0.6; this.W.s.laptopT = 0; this.sfx('click'); yield 0.9; } this.closeUp(); this.say(LINES.done, true); yield* this.leave(); yield* this.anim('stretch', 2.8); yield* this.acts.sofa.run.call(this); },
       *loop() { yield* this.choose({ sofa: 2, clean: 1.2, plants: 1, dance: 0.8, nothing: 1.2, tv: 1, wander: 1, snack: 0.8, odd: 0.7, window: 0.7 }); } },
     dinner: { at: 'table', *intro() { yield* this.acts.cook.run.call(this); }, *loop() { yield* this.choose({ sofa: 2, wash: 1, clean: 1, nothing: 1, tv: 1, wander: 0.8, dance: 0.5 }); } },
     relax: { at: 'sofa', settle() { this.W.s.tvT = this.W.s.tv = 1; this.status = 'watching tv'; this.busy = 'living'; this.C.anim = 'tv'; }, *loop() { yield* this.choose({ tv: 6, read: 3.4, snack: 1.2, sofa: 1.2, nothing: 0.8, plants: 0.5, dance: 0.4, odd: 0.5, window: 0.5 }); this.W.s.tvT = this.last === 'tv' && chance(0.4) ? 1 : 0; } },
@@ -354,9 +355,9 @@ export class Brain {
 const K = KX;
 export const ZONES = [
   ...Object.entries(LAMPS).map(([lamp, l]) => ({ lamp, r: l.hit })),
-  { r: [200, 268, 100, 70], act: 'work', line: ['back to work', 'ok, ok, working', 'just one more thing...'] },
+  { r: [172, 260, 120, 80], act: 'work', line: ['back to work', 'ok, ok, working', 'just one more thing...'] },
   { r: [407, 238, 38, 26], radio: true },
-  { r: [96, 274, 296, 126], act: 'work', line: ['back to work'] },
+  { r: [122, 290, 272, 142], act: 'work', line: ['back to work'] },
   { r: [184, 188, 112, 74], say: ['so many ideas', 'todo: update todo list', 'one of these is a doodle'] },
   { r: [60, 184, 104, 68], say: ['i like that one', 'art'] },
   { r: [0, 250, 88, 150], act: 'plants' },

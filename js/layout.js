@@ -56,14 +56,14 @@ export const LAMPS = {
  * stepping up; x,y = where it ends up; face = which way it looks.
  */
 export const SPOTS = {
-  desk: { room: 0, lane: 152, x: 152, y: 360, sit: 1, face: 0.8 },
+  desk: { room: 0, lane: 322, x: 232, y: 405, sit: 1, back: 1, face: 0 },
   shelf: { room: 0, lane: 446, x: 446, y: 412, back: 0.85, face: 0 },
   window: { room: 0, lane: 611, x: 611, y: 344, back: 1, face: 0 },
   windowSit: { room: 0, lane: 640, x: 640, y: 345, sit: 1, face: -0.35 },
   bedSit: { room: 0, lane: 800, x: 800, y: 342, sit: 1, face: 0.1 },
   bed: { room: 0, lane: 840, x: 938, y: 343, bed: 1, face: -0.15 },
   rug: { room: 0, lane: 700, x: 700, y: 441, face: 0 },
-  mirror: { room: 0, lane: 300, x: 300, y: 430, face: 0.5 },
+  mirror: { room: 0, lane: 345, x: 345, y: 432, face: 0.5 },
   fridge: { room: 1, lane: KX + 150, x: KX + 150, y: 420, face: -0.85 },
   stool: { room: 1, lane: KX + 252, x: KX + 252, y: 381, face: -0.7 },
   sink: { room: 1, lane: KX + 405, x: KX + 405, y: 416, back: 0.9, face: 0 },

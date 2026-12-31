@@ -10,7 +10,7 @@ const BW = 84, BH = 58, EYE = '#2a1613';
 export const REST = {
   turn: 0, back: 0, rot: 0, sx: 1, sy: 1, sit: 0, lift: 0, ox: 0, oy: 0, walk: 0,
   aL: -0.12, aR: -0.12, eL: 0, eR: 0, fL: 0, fR: 0,
-  open: 1, happy: 0, lids: 0, lookX: 0, lookY: 0, smile: 0, mouth: 0, blush: 0.25, cross: 0,
+  open: 1, happy: 0, tuck: 0, lids: 0, lookX: 0, lookY: 0, smile: 0, mouth: 0, blush: 0.25, cross: 0,
 };
 const FAST = { open: 34, mouth: 18, aL: 20, aR: 20, lift: 40, oy: 26, sy: 24, sx: 24, back: 9, turn: 9, walk: 14, sit: 16 };
 
@@ -27,11 +27,14 @@ export const ANIMS = {
   rub: (t) => ({ open: 0.1, lids: 0.5, fR: 1, aR: 1.15 + wave(t, 11, 0.12), eR: 5, rot: -0.04 }),
   stretch: (t) => { const u = smooth(t / 0.7) * (1 - step(2.1, 2.7, t)); return { aL: lerp(-0.1, 1.25, u), aR: lerp(-0.1, 1.25, u), eL: 13 * u, eR: 13 * u, sy: 1 + 0.13 * u, sx: 1 - 0.06 * u, open: 1 - u, mouth: 0.4 * u, rot: wave(t, 3.4, 0.05) * u, oy: -2 * u }; },
   yawn: (t) => { const u = step(0, 0.7, t) * (1 - step(1.7, 2.3, t)); return { open: 1 - u * 0.96, mouth: u, sy: 1 + 0.06 * u, aR: -0.1 + 1.1 * u, fR: u, eR: 4 * u, rot: -0.05 * u, lids: 0.4 }; },
-  type: (t) => ({ turn: 0.8, fL: 0.9, fR: 0.9, aL: -0.25 + Math.max(0, wave(t, 19)) * 0.26, aR: -0.22 + Math.max(0, wave(t, 19, 1, 2.4)) * 0.26, eL: 3, eR: 9, lookX: 0.7, lookY: 0.35, rot: 0.035, oy: wave(t, 9.5, 0.3) }),
+  // From behind: two small hands reach up over the shoulders to the keyboard.
+  type: (t) => ({ back: 1, turn: 0, tuck: 1, aL: 1.42, aR: 1.42, eL: 1 + Math.max(0, wave(t, 19)) * 5, eR: 1 + Math.max(0, wave(t, 19, 1, 2.4)) * 5, rot: wave(t, 0.9, 0.02), oy: wave(t, 9.5, 0.35), sy: 1 + wave(t, 1.8, 0.01) }),
+  ponder: (t) => ({ back: 1, turn: 0, rot: 0.07 + wave(t, 0.8, 0.02), aL: -0.4, aR: 1.15 + wave(t, 6, 0.08), eR: 5, tuck: 0.5 }),
+  glance: (t) => ({ turn: 0.85, lookX: 0.6, lookY: 0.1, aL: -0.4, aR: -0.4, smile: 0.7, rot: 0.02 + wave(t, 2, 0.015) }),
   think: (t) => ({ turn: 0.45, fR: 1, aR: 0.75, eR: 5, aL: -0.4, lookX: wave(t, 0.8, 0.8), lookY: -0.9, rot: -0.05 }),
   read: (t) => ({ fL: 1, fR: 1, aL: 0.1, aR: 0.1, eL: -2, eR: -2, lookX: wave(t, 1.3, 0.55), lookY: 0.9, open: 0.8, rot: wave(t, 0.7, 0.02) }),
   hold: (t) => ({ fR: 0.8, aR: 0.02, eR: 3, sy: 1 + wave(t, 2, 0.012) }),
-  drink: (t) => { const u = step(0, 0.45, t) * (1 - step(1.7, 2.2, t)); return { turn: 0, fR: 0.8 + u * 0.2, aR: 0.02 + u * 0.72, eR: 3 + u * 2, open: 1 - u * 0.95, happy: u > 0.6 ? 1 : 0, rot: -0.07 * u, blush: 0.25 + u * 0.7 }; },
+  drink: (t) => { const u = step(0, 0.45, t) * (1 - step(1.7, 2.2, t)); return { turn: 0, fR: 0.8 + u * 0.2, aR: 0.02 + u * 0.4, eR: 3 + u * 2, open: 1 - u * 0.95, happy: u > 0.6 ? 1 : 0, rot: -0.07 * u, blush: 0.25 + u * 0.7 }; },
   aah: () => ({ turn: 0, fR: 0.8, aR: 0.02, eR: 3, happy: 1, smile: 1, blush: 1, sy: 0.97 }),
   eat: (t) => { const u = Math.max(0, wave(t, 3.1)); return { turn: 0.28, fR: 1, aR: -0.3 + u * 1.05, eR: 4, aL: -0.35, mouth: u > 0.85 ? 0.5 : 0.1 + 0.12 * Math.abs(wave(t, 12)), sy: 1 + wave(t, 12, 0.012), lookY: u > 0.5 ? 0 : 0.8, lookX: 0.4, blush: 0.6 }; },
   reach: (t) => ({ turn: -0.8, fL: 0.4, aL: 0.18 + wave(t, 5, 0.06), eL: 13, rot: -0.04, lookX: -0.9 }),
@@ -106,6 +109,7 @@ export class Character {
       const y0 = lerp(-19, -9, p.sit), h = lerp(19, 14, p.sit);
       form(g, rr(x - 6.2, y0 + sitDrop - up * 0.6, 12.4, h - up * 0.4, [3, 3, 5, 5]), [x - 7, y0, 14, h], back ? tone2(col, -0.2) : tone2(col, -0.07), { lw: 1, rim: 0.12, hi: 0.02 });
     };
+    const hideLegs = p.back > 0.5; // seated and facing away, the seat hides the legs
     if (p.sit < 0.5) [0, 1, 2, 3].forEach(leg);
 
     g.translate(0, lerp(-15, -3, p.sit) - bob);
@@ -134,7 +138,7 @@ export class Character {
     if (p.back < 0.96) this.face_(g, p, cx, ey, look, col, T);
     g.restore();
 
-    if (p.sit >= 0.5) [0, 1, 2, 3].forEach((i) => { g.save(); g.translate(0, 3); leg(i); g.restore(); });
+    if (p.sit >= 0.5 && !hideLegs) [0, 1, 2, 3].forEach((i) => { g.save(); g.translate(0, 3); leg(i); g.restore(); });
 
     this.hat(g, look, T, t);
 
@@ -156,7 +160,7 @@ export class Character {
     const f = smooth(m.f);
     if (m.f > 0.45 && this.far(m, T)) return { x: Math.sign(T) * (BW / 2 - 7), y: -23, dir: Math.sign(T) };
     const up = Math.max(0, m.a); // shoulders ride up with a raised arm, so it clears the head
-    return { x: lerp(m.s * (BW / 2 - 4 + up * 3), m.s * 23 + T * 15, f), y: lerp(-27 - up * 15, -16, f), dir: m.f > 0.45 && Math.abs(T) > 0.3 ? Math.sign(T) : m.s };
+    return { x: lerp(m.s * (BW / 2 - 4 + up * 3 - this.p.tuck * 19), m.s * 23 + T * 15, f), y: lerp(-27 - up * 15, -16, f), dir: m.f > 0.45 && Math.abs(T) > 0.3 ? Math.sign(T) : m.s };
   }
   hand(m, T) {
     const b = this.armBase(m, T), l = 17 + m.e;

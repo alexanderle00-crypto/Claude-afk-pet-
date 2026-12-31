@@ -1,7 +1,7 @@
 // The apartment as a place: painted layers, light, camera, and everything that glows.
 import { canvas, clamp, lerp, css, mix, rgb, rad, poly, oval, rr, path, rand, curve, shadow, smooth, step, TAU } from './util.js';
 import { H, F, W, BW, KX, ROOMS, WINDOWS, LAMPS, BLANKETS, fairyBulbs } from './layout.js';
-import { paintBedroom, paintBlanket, paintLintel, curtain } from './art-bedroom.js';
+import { paintBedroom, paintBlanket, paintLintel, paintChairBack, curtain } from './art-bedroom.js';
 import { paintLiving, paintCoffeeTable, tvPicture } from './art-kitchen.js';
 import * as props from './props.js';
 import { City } from './city.js';
@@ -75,6 +75,7 @@ export class World {
     const k = this.k, o = { ...look }; this.look = o; this.stale = false;
     this.rooms = [new Sprite(k, 0, 0, BW, H, (g) => paintBedroom(g, k, o)), new Sprite(k, KX, 0, W - KX, H, (g) => paintLiving(g, k, o))];
     this.lintel = new Sprite(k, 1092, 0, 42, 236, paintLintel);
+    this.chair = new Sprite(k, 190, 354, 84, 54, paintChairBack);
     this.table = new Sprite(k, KX + 700, 424, 200, 56, paintCoffeeTable);
     const [a, b] = WINDOWS, cc = { cream: '#e8d3ae', sage: '#ead9b8', clay: '#ecd6b0', dusk: '#e4d3b4' }[o.wall];
     const cur = (room, x, y, w, h, side) => Object.assign(new Sprite(k, x - 6, y - 2, w + 12, h + 8, (g) => curtain(g, x, y, w, h, side, cc)), { room, side });
@@ -112,10 +113,10 @@ export class World {
         if (id === 'shelf') { for (let i = 0; i < 4; i++) ball(KX + 140 + i * 60, 250, 120, L.c, v * 0.5); continue; }
         ball(L.x, L.y + (id === 'pendant' ? 30 : 0), L.r, L.c, v);
         if (id === 'pendant') ball(L.x, 336, 120, L.c, v * 0.45);
-        if (id === 'desk') ball(306, 326, 100, L.c, v * 0.5);
+        if (id === 'desk') ball(300, 326, 110, L.c, v * 0.5);
       }
       if (room === 1 && this.look.fairy) { const v = this.lamps.fairy.v * 0.2; for (const b of this.bulbs) if (b.i % 3 === 1 && b.room === 1) ball(b.x, b.y + 14, 150, '#ffbe78', v); }
-      if (room === 0 && st.laptop > 0.3) ball(250, 308, 130, '#bcd2ff', 0.42 * st.laptop * (0.35 + s.dark * 0.65));
+      if (room === 0 && st.laptop > 0.3) ball(232, 300, 150, '#cdbdf0', 0.5 * st.laptop * (0.35 + s.dark * 0.65));
       if (room === 1) { ball(KX + 960, 300, 270, '#9fc0ea', 0.46 * st.tv * (0.3 + s.dark * 0.7)); ball(KX + 80, 320, 170, '#fff3d0', 0.75 * st.fridge * (0.3 + s.dark * 0.7)); if (st.pan) ball(KX + 306, 306, 90, '#ffb066', 0.3); }
       // light from next door spills through the doorway
       const o = room ? ['desk', 'bedside'] : ['pendant', 'floor']; const spill = Math.max(...o.map((i) => this.lamps[i].v)) * 0.34; ball(1113, 380, 190, '#ffb870', spill);
@@ -143,7 +144,7 @@ export class World {
     if (!vis.some((r) => this.dirty[r])) return;
     this.renderLight();
     for (const r of vis) if (this.dirty[r]) {
-      this.rooms[r].relight(this.lm); this.curtains.filter((c) => c.room === r).forEach((c) => c.relight(this.lm)); this.lintel.relight(this.lm); if (r) this.table.relight(this.lm);
+      this.rooms[r].relight(this.lm); this.curtains.filter((c) => c.room === r).forEach((c) => c.relight(this.lm)); this.lintel.relight(this.lm); if (!r) this.chair.relight(this.lm); if (r) this.table.relight(this.lm);
       this.dirty[r] = false;
     }
     this.lastLight = now;
@@ -211,7 +212,9 @@ export class World {
 
     /* furniture that moves */
     if (vis.includes(0)) {
-      this.litDraw(200, 268, 122, 68, (g) => { props.laptop(g, st.laptop, st.laptop); if (st.deskCup) props.mug(g, 303, 332, 0.95); });
+      this.litDraw(158, 256, 154, 86, (g) => { props.laptop(g, st.laptop); if (st.deskCup) props.mug(g, 302, 332, 0.95); });
+      const on = step(0.9, 1, st.laptop);
+      if (on > 0.01) { st.ok = Math.max(0, (st.ok || 0) - 0.016); props.codeScreen(c, t, on, st.typed || 0, st.ok); c.globalCompositeOperation = 'lighter'; this.glow(232, 297, 92, '#c9b2d8', on * (0.05 + sky.dark * 0.16)); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     }
     if (vis.includes(1)) {
       const X = KX;
@@ -224,7 +227,11 @@ export class World {
       if (st.tv > 0.02) { tvPicture(c, t, st.tv); c.globalCompositeOperation = 'lighter'; this.glow(X + 1006, 290, 150, '#8fb4e8', st.tv * (0.12 + sky.dark * 0.16) * (0.85 + 0.15 * Math.sin(t * 7) * Math.sin(t * 3.1))); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     }
 
+    // Turned to his screen, the backrest is between us and him; when he swivels round it is behind.
+    const seated = vis.includes(0) && C.sit > 0.5 && Math.abs(C.x - 232) < 50 && C.y < 430, over = seated && C.p.back > 0.5;
+    if (vis.includes(0) && !over) this.chair.draw(c);
     this.actor(C, t);
+    if (over) this.chair.draw(c);
     if (vis.length > 1 || cam.x + this.viewW > 1092) { this.lintel.draw(c); if (this.top > 0) { c.save(); c.beginPath(); c.rect(1100, -this.top / this.scale - 2, 26, this.top / this.scale + 4); c.clip(); this.lintel.extend(c, this.top / this.scale); c.restore(); } }
     if (vis.includes(1)) this.table.draw(c);
     this.air(vis, t, C);
@@ -301,7 +308,7 @@ export class World {
   steam(t, C, vis) {
     const st = this.s, at = [];
     if (vis.includes(1)) { if (st.cup && (st.brewing ?? 1) > 0.4) at.push([KX + 183, 292, 0.8]); if (st.pan) at.push([KX + 306, 302, 1.5]); if (st.meal?.cup) at.push([KX + 579, 324, 0.8]); if (st.meal && st.meal.left > 0.3) at.push([KX + 547, 326, 0.9]); }
-    if (vis.includes(0) && st.deskCup) at.push([303, 318, 0.7]);
+    if (vis.includes(0) && st.deskCup) at.push([302, 318, 0.7]);
     if (C.held === 'mug' && C.steamAt) { const s = SCALE, p = C.p; at.push([C.x + p.ox + C.steamAt.x * s, C.y - p.lift + (C.steamAt.y - 12 - lerp(15, 3, p.sit)) * s, 0.9]); }
     const c = this.c;
     for (const [x, y, k] of at) for (let i = 0; i < 3; i++) {

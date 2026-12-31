@@ -71,7 +71,7 @@ function tickClock(force) {
     root.classList.toggle('dimmed', S.dim && brain.busy === 'sleep' && world.sky.dark > 0.8 && !root.classList.contains('awake'));
     if (!world.tall) { const m = d.getMinutes(); $('clock').style.transform = `translate(${[0, 2, 3, 1, -1][m % 5]}px, ${[0, 1, -1, 2, 0][m % 5]}px)`; } else $('clock').style.transform = ''; // a slow drift protects the OLED
   }
-  const st = `${S.name || 'Pip'} is ${brain.status || 'home'}`; if (st !== lastStatus) { lastStatus = st; $('status').textContent = st; }
+  const st = `${S.name || "Claw'd"} is ${brain.status || 'home'}`; if (st !== lastStatus) { lastStatus = st; $('status').textContent = st; }
 }
 
 /* ---------- layout ---------- */
