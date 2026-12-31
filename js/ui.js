@@ -1,5 +1,7 @@
 // The two drawers: "what should it do" and settings.
 import { BLOCK_NAMES, DEFAULT_SCHEDULE, tidySchedule, blockAt } from './schedule.js';
+import { TAPE_NAMES } from './audio.js';
+import { WEATHER } from './weather.js';
 import { WALLS, RUGS, BLANKETS } from './layout.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
@@ -12,11 +14,13 @@ export class UI {
   constructor(app) {
     this.app = app; this.view = null;
     $('btnDo').onclick = () => this.open('do'); $('btnSet').onclick = () => this.open('settings'); $('btnClose').onclick = $('scrim').onclick = () => this.close(); $('btnAuto').onclick = () => { app.choose(null); this.toast('Back to following the day'); };
+    $('btnMusic').onclick = () => { const { S, change } = app, on = !S.music || S.muted; if (on && S.muted) change('muted', false); change('music', on); this.toast(on ? (app.dozing() ? 'Music on. It waits while they sleep' : 'Music on') : 'Music off', 1600); this.refresh(); this.wake(); };
+    $('btnMute').onclick = () => { const { S, change } = app; change('muted', !S.muted); this.toast(S.muted ? 'Everything muted' : 'Sound on', 1600); this.refresh(); this.wake(); };
     addEventListener('keydown', (e) => { if (e.key === 'Escape') this.close(); });
     $('tools').addEventListener('focusin', () => this.wake());
   }
   start() {
-    this.refresh(); this.wake(6000); const S = this.app.S; if (S.hinted) return; S.hinted = true; this.app.change('hinted', true);
+    this.refresh(); this.wake(6000); const S = this.app.S; if (S.hinted) { if (this.app.hasSound() === false) setTimeout(() => this.view || this.app.hasSound() || this.toast('Tap once for sound', 3500), 1800); return; } S.hinted = true; this.app.change('hinted', true);
     const alone = navigator.standalone || matchMedia('(display-mode: standalone)').matches, ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
     setTimeout(() => this.view || this.toast(ios && !alone ? 'For full screen: tap Share, then Add to Home Screen' : `Tap ${S.name}, or anything in the room`, 7000), 2500);
   }
@@ -25,7 +29,7 @@ export class UI {
   toast(text, ms = 2600) { const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => t.classList.remove('on'), ms); }
   open(view) { this.view = view; $('toast').classList.remove('on'); this.draw(); root.classList.add('open'); $('panel').inert = false; $('panelBody').scrollTop = 0; $('btnClose').focus({ preventScroll: true }); this.wake(); }
   close() { if (!root.classList.contains('open')) return; root.classList.remove('open'); $('panel').inert = true; this.view = null; document.activeElement?.blur(); this.wake(1500); }
-  refresh() { $('btnAuto').hidden = this.app.S.auto; if (this.view) this.draw(); }
+  refresh() { const { S } = this.app; $('btnMusic').setAttribute('aria-pressed', S.music && !S.muted); $('btnMute').setAttribute('aria-pressed', S.muted); $('btnAuto').hidden = this.app.S.auto; if (this.view) this.draw(); }
   draw() { const b = $('panelBody'), y = b.scrollTop; $('panelTitle').textContent = this.view === 'do' ? `What should ${this.app.S.name || "Claw'd"} do?` : 'Settings'; b.replaceChildren(...(this.view === 'do' ? this.doing() : this.settings())); b.scrollTop = y; }
 
   doing() {
@@ -39,10 +43,11 @@ export class UI {
 
   settings() {
     const { S, change, wake, COLORS, sunTimes, now } = this.app, out = [], h2 = (t) => out.push(el('h2', { textContent: t })), p = (t) => out.push(el('p', { textContent: t }));
-    const redo = (k, v) => { change(k, v); this.draw(); this.refreshAuto(); };
+    const redo = (k, v) => { change(k, v); this.refresh(); };
     const sw = (k, label, note) => out.push(el('label', { className: 'row' }, el('span', {}, label, note ? el('small', { textContent: note }) : null), el('input', { type: 'checkbox', className: 'sw', id: 'set-' + k, checked: S[k], role: 'switch', onchange: (e) => redo(k, e.target.checked) })));
     const chips = (k, opts) => out.push(el('div', { className: 'chips' }, ...opts.map(([v, t]) => el('button', { textContent: t, 'aria-pressed': S[k] === v, onclick: () => redo(k, v) }))));
     const dots = (k, opts) => out.push(el('div', { className: 'chips' }, ...opts.map(([v, c]) => { const b = el('button', { className: 'dot', 'aria-label': v, title: v, 'aria-pressed': S[k] === v, onclick: () => redo(k, v) }); b.style.setProperty('--c', c); return b; })));
+    const slide = (k, name) => { const i = el('input', { type: 'range', min: 0, max: 100, step: 1, id: 'set-' + k, 'aria-label': name, oninput: () => { i.style.setProperty('--v', i.value + '%'); change(k, i.value / 100); } }); i.value = Math.round(S[k] * 100); i.style.setProperty('--v', i.value + '%'); out.push(el('label', { className: 'row' }, el('span', {}, name), i)); };
     const label = (t) => out.push(el('p', { textContent: t }));
 
     h2('The day'); sw('auto', 'Automatic schedule', 'Follows the real time on this phone'); this.schedule(out);
@@ -53,7 +58,16 @@ export class UI {
       if (S.rise || S.set) out.push(el('button', { className: 'plain', textContent: 'Use the estimate again', onclick: () => { change('rise', ''); redo('set', ''); } }));
     }
     sw('dim', 'Dim while asleep', 'A darker screen at night, once it has gone to bed');
-    h2('Sound'); sw('sound', 'Sound effects', 'Footsteps, typing, the coffee machine'); sw('music', 'Lo-fi radio', 'Or tap the little radio on the bookcase'); if (S.sound || S.music) p('If you hear nothing, check the silent switch, then tap the room once.');
+    h2('Weather outside'); chips('weather', Object.entries(WEATHER)); if (S.weather === 'auto') p('Invented from the date, not your real weather, so it needs no location. A new spell can start every three hours.');
+    h2('Sound'); sw('muted', 'Mute everything');
+    if (!S.muted) {
+      sw('music', 'Lo-fi music', 'Or tap the little radio on the bookcase'); if (S.music) { slide('vMus', 'Music volume'); label('Tape'); chips('tape', Object.entries(TAPE_NAMES)); }
+      sw('ambience', 'Weather and city', 'Rain, wind, thunder, birds, crickets'); if (S.ambience) slide('vAmb', 'Weather volume');
+      sw('sound', 'Sound effects', 'Footsteps, typing, cooking, little noises'); if (S.sound) slide('vFx', 'Effects volume');
+      sw('quiet', 'Quieter while asleep', 'Music stops and the rest turns down');
+      sw('silent', 'Play in silent mode', 'Ignores the silent switch, but pauses music from other apps');
+      p('Hearing nothing? Tap the room once, turn the volume up, and check that the phone is not in silent mode.');
+    }
     h2('Character'); out.push(el('label', { className: 'row' }, el('span', {}, 'Name'), el('input', { type: 'text', id: 'set-name', value: S.name, maxLength: 14, autocomplete: 'off', onchange: (e) => redo('name', e.target.value.trim() || "Claw'd") })));
     label('Colour'); dots('color', Object.entries(COLORS)); label('On its head'); chips('hat', [['none', 'Nothing'], ['sprout', 'Sprout'], ['beanie', 'Beanie'], ['beret', 'Beret'], ['bow', 'Bow'], ['headphones', 'Headphones']]); sw('glasses', 'Glasses'); sw('scarf', 'Scarf');
     h2('Rooms'); label('Walls'); dots('wall', Object.entries(WALLS).map(([k, v]) => [k, v[0]])); label('Rug'); dots('rug', Object.entries(RUGS).map(([k, v]) => [k, v[0]])); label('Blanket'); dots('blanket', Object.entries(BLANKETS).map(([k, v]) => [k, v[0]]));

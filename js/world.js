@@ -3,6 +3,7 @@ import { canvas, clamp, lerp, css, mix, rgb, rad, poly, oval, rr, path, rand, cu
 import { H, F, W, BW, KX, ROOMS, WINDOWS, LAMPS, BLANKETS, fairyBulbs } from './layout.js';
 import { paintBedroom, paintBlanket, paintLintel, paintChairBack, curtain } from './art-bedroom.js';
 import { paintLiving, paintCoffeeTable, tvPicture } from './art-kitchen.js';
+import { Weather } from './weather.js';
 import * as props from './props.js';
 import { City } from './city.js';
 import { SCALE } from './character.js';
@@ -55,7 +56,7 @@ export class World {
     };
     this.parts = []; this.bulbs = fairyBulbs(); this.dirty = [true, true]; this.lastLight = 0; this.motion = true;
     this.motes = Array.from({ length: 34 }, () => ({ x: rand(), y: rand(), s: rand(0.5, 1.5), p: rand(TAU), v: rand(0.3, 1) }));
-    this.scratch = [canvas(8, 8), canvas(8, 8)];
+    this.scratch = [canvas(8, 8), canvas(8, 8)]; this.wx = new Weather();
   }
 
   /* ---------- size and paint ---------- */
@@ -158,7 +159,7 @@ export class World {
     for (const k of ['laptop', 'tv', 'fridge', 'blanket']) { const to = st[k + 'T']; if (Math.abs(to - st[k]) > 0.002) { st[k] += (to - st[k]) * (1 - Math.exp(-(k === 'blanket' ? 2.6 : 6) * dt)); if (Math.abs(to - st[k]) < 0.004) st[k] = to; if (k !== 'blanket') ch = true; } }
     if (!!st.pan !== this.hadPan) { this.hadPan = !!st.pan; ch = true; }
     if (ch) this.dirty = [true, true];
-    if (now - (this.tinted || 0) > 12 || !this.tinted) { this.tinted = now || 0.001; this.city.tint(this.sky); this.dirty = [true, true]; }
+    if (now - (this.tinted || 0) > (this.wx.moving ? 1.4 : 12) || !this.tinted) { this.tinted = now || 0.001; this.city.tint(this.sky); this.dirty = [true, true]; }
 
     /* camera: settle on the room, lean towards the resident, follow through doors */
     const cam = this.cam, vw = this.viewW, room = C.x < BW - 13 ? 0 : 1, R = ROOMS[room];
@@ -201,7 +202,7 @@ export class World {
     c.fillStyle = '#1a1210'; c.fillRect(0, 0, this.cv.width, this.cv.height);
     c.setTransform(S, 0, 0, S, -ox, oy);
 
-    for (const r of vis) this.city.draw(c, WINDOWS[r], sky, this.motion ? t : 0, cam.x - (r ? KX : 0));
+    for (const r of vis) this.city.draw(c, WINDOWS[r], sky, this.motion ? t : 0, cam.x - (r ? KX : 0), this.wx);
     for (const r of vis) {
       const sp = this.rooms[r];
       if (this.top > 0) sp.extend(c, this.top / this.scale);
@@ -235,6 +236,7 @@ export class World {
     if (vis.length > 1 || cam.x + this.viewW > 1092) { this.lintel.draw(c); if (this.top > 0) { c.save(); c.beginPath(); c.rect(1100, -this.top / this.scale - 2, 26, this.top / this.scale + 4); c.clip(); this.lintel.extend(c, this.top / this.scale); c.restore(); } }
     if (vis.includes(1)) this.table.draw(c);
     this.air(vis, t, C);
+    if (this.wx.flash > 0.01) { c.globalCompositeOperation = 'lighter'; for (const r of vis) { const w = WINDOWS[r]; this.glow(w.x + w.w / 2, w.y + w.h / 2 + 60, 620, '#b9c6f5', this.wx.flash * (0.16 + sky.dark * 0.3)); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
   }
 
   drawCurtain(q, t) {

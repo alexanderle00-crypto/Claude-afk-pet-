@@ -4,6 +4,7 @@ import { Character, COLORS } from './character.js';
 import { Brain, ZONES, hit } from './brain.js';
 import { skyAt, solarHour, sunTimes, PRESETS } from './daylight.js';
 import { Sound } from './audio.js';
+import { forecast, weathered } from './weather.js';
 import { load, save } from './store.js';
 import { toMin } from './schedule.js';
 import { UI } from './ui.js';
@@ -17,7 +18,8 @@ const boot = Date.now(), speed = Math.min(600, Math.max(1, +params.get('speed') 
 if (/^\d{1,2}:\d{2}$/.test(params.get('time') || '')) { const d = new Date(), [h, m] = params.get('time').split(':'); d.setHours(+h, +m, 0, 0); shift = d - boot; }
 const now = () => new Date(boot + shift + (Date.now() - boot) * speed);
 const zone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })();
-function sky() {
+const kind = () => (S.weather === 'auto' ? forecast(now()) : S.weather), sky = () => weathered(clearSky(), world.wx);
+function clearSky() {
   if (S.sky !== 'auto') return skyAt(PRESETS[S.sky]);
   const d = now(), auto = sunTimes(d, zone); let rise = S.rise ? toMin(S.rise) / 60 : auto.rise, set = S.set ? toMin(S.set) / 60 : auto.set;
   if (set - rise < 2) { rise = auto.rise; set = auto.set; }
@@ -31,6 +33,9 @@ const brain = new Brain(pet, world, {
   now, schedule: () => S.schedule, auto: () => S.auto, sfx: (n) => sound.play(n),
   say: (text) => { const b = $('bubble'); b.textContent = text; b.classList.add('on'); bubble = { until: performance.now() + 1900 + text.length * 75, w: b.offsetWidth }; sound.play('say'); },
 });
+world.wx.onBolt = (near, delay) => { sound.thunder(near, delay); setTimeout(() => brain.thunder(near), delay * 1000 + 120); };
+const abed = () => brain.asleep || (brain.busy === 'sleep' && pet.at === 'bed'); // a sleepy grumble still counts as asleep
+const AUDIO = ['muted', 'sound', 'ambience', 'music', 'vFx', 'vAmb', 'vMus', 'tape', 'quiet', 'silent'], levels = () => Object.fromEntries(AUDIO.map((k) => [k, S[k]]));
 const look = () => ({ wall: S.wall, rug: S.rug, blanket: S.blanket, fairy: S.fairy, plants: S.plants, posters: S.posters, color: S.color, hat: S.hat, glasses: S.glasses, scarf: S.scarf });
 
 /* ---------- keeping the screen on ---------- */
@@ -46,17 +51,17 @@ const PAINTED = ['wall', 'rug', 'blanket', 'fairy', 'plants', 'posters'];
 function change(key, value) {
   S[key] = value; save(S);
   if (PAINTED.includes(key)) world.paint(look()); else world.look = { ...world.look, ...look() };
-  if (key === 'sound' || key === 'music') sound.set(S.sound, S.music);
+  if (AUDIO.includes(key)) { sound.set(levels()); sound.unlock(); }
   if (key === 'motion') world.motion = S.motion;
   if (key === 'wake') keepAwake();
-  if (['sky', 'rise', 'set'].includes(key)) { world.setSky(sky()); world.tinted = 0; }
+  if (['sky', 'rise', 'set', 'weather'].includes(key)) { world.setSky(sky()); world.tinted = 0; }
   if (key === 'auto') brain.setManual(value ? null : S.manual || 'nothing');
   if (key === 'schedule' && S.auto) brain.last = null;
   tickClock(true);
 }
 /** Manual activity: stays until "Follow the day" is pressed. */
 function choose(id) { S.auto = !id; S.manual = id; save(S); brain.setManual(id); ui.refresh(); ui.wake(); }
-const ui = new UI({ S, change, choose, brain, wake, COLORS, now, sunTimes: () => sunTimes(now(), zone) });
+const ui = new UI({ S, change, choose, brain, wake, COLORS, now, sunTimes: () => sunTimes(now(), zone), hasSound: () => (sound.wanted ? sound.running : null), dozing: () => S.quiet && abed() });
 
 /* ---------- clock ---------- */
 let lastSec = -1, lastStatus = '';
@@ -85,7 +90,9 @@ addEventListener('resize', later); addEventListener('orientationchange', later);
 
 /* ---------- touch ---------- */
 let drag = null; const cv = $('stage');
-cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, cam: world.cam.x, moved: false }; cv.setPointerCapture?.(e.pointerId); sound.unlock(); if (S.music) sound.startMusic(); keepAwake(); ui.wake(); });
+cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, cam: world.cam.x, moved: false }; cv.setPointerCapture?.(e.pointerId); keepAwake(); ui.wake(); });
+// Safari only counts a touch once the finger lifts, so sound starts there.
+for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => sound.unlock(), { capture: true, passive: true });
 cv.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 12) drag.moved = true; if (drag.moved) { world.cam.dragging = true; world.cam.panTo = drag.cam - dx / world.scale * 1.15; } });
 const up = (e) => {
   if (!drag) return; const d = drag; drag = null;
@@ -94,7 +101,7 @@ const up = (e) => {
   const p = world.toRoom(e.clientX, e.clientY), h = pet.head();
   if (Math.abs(p.x - pet.x) < 58 && p.y > h.y - 14 && p.y < pet.y + 12) return brain.tapResident();
   const z = hit(p.x, p.y); if (!z) return;
-  if (z.radio) { change('music', !S.music); if (S.music) ui.toast('Lo-fi radio on'); ui.refresh(); if (S.music && !brain.asleep) brain.suggest('dance', 'oh, this song'); return; }
+  if (z.radio) { const on = !S.music || S.muted; if (on && S.muted) change('muted', false); change('music', on); ui.toast(on ? 'Music on' : 'Music off', 1600); ui.refresh(); if (S.music && !brain.asleep) brain.suggest('dance', 'oh, this song'); return; }
   brain.tapThing(z, p.x, p.y);
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -104,12 +111,19 @@ document.addEventListener('gesturestart', (e) => e.preventDefault()); document.a
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); sound.sleep(); return; }
-  if (Date.now() - hiddenAt > 60000) { brain.sync(); world.cam.ready = false; } // life went on without us
+  if (Date.now() - hiddenAt > 60000) { brain.sync(); world.cam.ready = false; world.wx.ready = false; } // life went on without us
   prev = performance.now(); sound.unlock(); keepAwake(); tickClock(true); world.tinted = 0;
 });
 
 /* ---------- the loop ---------- */
-let prev = performance.now(), T = 0, lastDraw = 0;
+let prev = performance.now(), T = 0, lastDraw = 0, heard = 0, wet = null, note = 0;
+/** Weather moves on; the sound follows it a few times a second. */
+function outside(dt) {
+  const wx = world.wx; wx.update(dt, kind(), !S.motion); if (wx.moving) world.setSky(sky());
+  if (wx.rain > 0.12 && wet === false) brain.rained(); wet = wx.rain > 0.12;
+  if (T - heard > 0.4) { heard = T; const { dark } = world.sky, h = now(); sound.update({ rain: wx.rain, wind: wx.wind, storm: wx.storm, cloud: wx.cloud, dark, tv: world.s.tv, asleep: abed(), hour: h.getHours() + h.getMinutes() / 60 }); }
+  if (S.motion && S.music && sound.running && !S.muted && !(S.quiet && abed()) && T > note) { note = T + 2.6; world.emit('note', 424, 236, { vx: 5, vy: -15, sway: 12, life: 2.8, size: 0.62 }); }
+}
 function frame(ms) {
   requestAnimationFrame(frame);
   if (document.hidden || !world.rooms) return;
@@ -118,7 +132,7 @@ function frame(ms) {
   const gap = !S.motion ? 66 : lively ? 0 : brain.busy === 'sleep' ? 48 : 31;
   if (ms - lastDraw < gap - 2) return; lastDraw = ms;
   const dt = Math.min(0.1, (ms - prev) / 1000); prev = ms; T += dt;
-  tickClock(); brain.t = T - dt; brain.update(dt); pet.update(dt, T); world.update(dt, T, pet); world.draw(pet, T, now());
+  outside(dt); tickClock(); brain.t = T - dt; brain.update(dt); pet.update(dt, T); world.update(dt, T, pet); world.draw(pet, T, now());
   if (bubble) {
     const b = $('bubble'); if (ms > bubble.until) { b.classList.remove('on'); bubble = null; } else {
       const h = pet.head(), p = world.toScreen(h.x, h.y - (pet.cap > 0.4 ? 34 : S.hat === 'none' ? 14 : 30)), half = bubble.w / 2, x = Math.max(half + 10, Math.min(innerWidth - half - 10, p.x));
@@ -127,10 +141,10 @@ function frame(ms) {
   }
 }
 
-world.setSky(sky()); world.motion = S.motion; resize();
+world.wx.update(0, kind(), true); world.setSky(sky()); world.motion = S.motion; resize();
 if (!S.auto && S.manual && brain.acts[S.manual]) brain.manual = S.manual; else S.auto = true;
 brain.sync(); brain.lights(); for (const k in world.lamps) world.lamps[k].v = world.lamps[k].on;
 for (let i = 0; i < 40; i++) pet.update(0.05, 0);
-sound.set(S.sound, S.music); tickClock(true); keepAwake(); requestAnimationFrame(frame); ui.start();
+sound.set(levels()); tickClock(true); keepAwake(); requestAnimationFrame(frame); ui.start();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.tinyLife = { world, pet, brain, S, ZONES, choose, change }; // handy in the console, used by the tests
+window.tinyLife = { sound, world, pet, brain, S, ZONES, choose, change }; // handy in the console, used by the tests

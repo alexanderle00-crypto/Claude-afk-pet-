@@ -10,6 +10,7 @@ const LINES = {
   work: ['back to work', 'ok. focus', 'where was i'], working: ['just one more thing...', 'it compiles!', 'hmm', 'who wrote this. oh', 'one tiny fix'],
   done: ['done for today!', 'ok, closing the laptop'], lunch: ['lunch time', 'hungry'], dinner: ['what shall i cook', 'smells good'], tired: ['im tired', 'getting sleepy...'], night: ['goodnight', 'night night'],
   tv: ['i love this one', 'ooh', 'just one episode'], read: ['good chapter', 'one more page'], window: ['pretty out there', 'the city is so quiet', 'hello, train'], nothing: ['...', 'hm', 'what was i doing'],
+  rain: ['love the rain', 'cozy in here', 'listen to that'], storm: ['whoa', 'that was close', 'eep'], drizzle: ['oh, it is raining', 'rain! nice'],
   plants: ['drink up', 'you grew!'], tidy: ['much better', 'where does all this dust come from'], tap: ['hehe', 'hi!', 'oh, hello', 'boop'], asleep: ['zz... mm?', 'five more minutes...', 'shh...'],
 };
 
@@ -83,7 +84,8 @@ export class Brain {
   }
   tail() {
     const C = this.C, asleep = this.asleep;
-    if (asleep && this.t > (this.zz || 0)) { this.zz = this.t + 1.9; const h = C.head(); this.W.emit('z', h.x + 26, h.y - 6, { vx: 7, vy: -13, sway: 9, life: 3.6, size: 0.85 }); }
+    if (asleep && this.t > (this.zz || 0)) { this.zz = this.t + 1.9; const h = C.head(); this.W.emit('z', h.x + 26, h.y - 6, { vx: 7, vy: -13, sway: 9, life: 3.6, size: 0.85 }); this.breath = !this.breath; if (this.breath) this.sfx('breath'); }
+    if (C.anim !== this.wasAnim) { this.wasAnim = C.anim; if (C.anim === 'yawn' || C.anim === 'stretch') this.sfx(C.anim); }
     this.lights();
   }
   get asleep() { return this.C.anim === 'sleep' || this.C.anim === 'dreaming'; }
@@ -224,10 +226,10 @@ export class Brain {
     } },
     tv: { label: 'Watch TV', status: 'watching tv', *run() {
       this.do('watching tv', 'living'); yield* this.go('sofa'); if (!this.W.s.tvT) { this.C.held = 'remote'; this.play('hold'); yield 0.7; this.W.s.tvT = 1; this.sfx('click'); yield 0.6; this.C.held = null; }
-      this.C.face = 0.55; for (let i = 0; i < 4; i++) { this.play('tv'); yield rand(8, 16); const r = Math.random(); if (r < 0.25) { this.play('laugh'); this.sfx('happy'); yield 1.6; } else if (r < 0.4) { this.maybe(LINES.tv, 0.5); yield 1; } else if (r < 0.5) yield* this.anim('yawn', 2.3); }
+      this.C.face = 0.55; for (let i = 0; i < 4; i++) { this.play('tv'); yield rand(8, 16); const r = Math.random(); if (r < 0.25) { this.play('laugh'); this.sfx('giggle'); yield 1.6; } else if (r < 0.4) { this.maybe(LINES.tv, 0.5); yield 1; } else if (r < 0.5) yield* this.anim('yawn', 2.3); }
     } },
     window: { label: 'Look outside', status: 'looking out the window', *run() {
-      this.do('looking out the window', 'bedroom'); yield* this.go('window'); this.play('look'); yield rand(6, 10); this.maybe(LINES.window, 0.5); yield rand(6, 12); this.C.at = null; const s = SPOTS.window; yield* this.hopTo(s.lane, LANE, 0);
+      this.do('looking out the window', 'bedroom'); yield* this.go('window'); this.play('look'); yield rand(6, 10); this.maybe(this.W.sky.rain > 0.3 ? LINES.rain : LINES.window, 0.5); yield rand(6, 12); this.C.at = null; const s = SPOTS.window; yield* this.hopTo(s.lane, LANE, 0);
     } },
     bedsit: { label: 'Sit on the bed', status: 'sitting on the bed', *run() { this.do('sitting on the bed', 'bedroom'); yield* this.go('bedSit'); this.play('sit'); yield rand(8, 14); if (chance(0.4)) yield* this.anim('yawn', 2.3); if (chance(0.3)) { this.replay('jump'); yield 1.86; } this.play('sit'); yield rand(4, 8); } },
     sofa: { label: 'Sit on the sofa', status: 'on the sofa', *run() { this.do('relaxing on the sofa', 'living'); yield* this.go('sofa'); this.play('sit'); yield rand(9, 16); if (chance(0.4)) yield* this.anim('stretch', 2.7); this.play('sit'); yield rand(4, 9); } },
@@ -330,7 +332,7 @@ export class Brain {
     if (this.taps.length >= 6) { this.taps = []; this.overlay('dizzy', 2.6); this.say('ok ok ok', true); this.sfx('dizzy'); return; }
     const a = pick(['petted', 'petted', 'jump', 'wave', 'laugh', 'startled']);
     if (!this.overlay(a, { petted: 2, jump: 1.24, wave: 1.6, laugh: 1.3, startled: 0.9 }[a])) return;
-    this.sfx(a === 'startled' ? 'pop' : 'happy');
+    this.sfx({ startled: 'eep', laugh: 'giggle' }[a] || 'happy');
     if (a === 'petted') for (let i = 0; i < 4; i++) this.W.emit('heart', h.x + rand(-34, 34), h.y + rand(-4, 12), { vy: -24 - rand(12), sway: 16, life: 1.7, size: rand(0.7, 1.2) });
     if (a === 'startled') this.W.emit('!', h.x + 6, h.y - 8, { vy: -8, life: 0.9 });
     if (chance(0.45)) this.say(LINES.tap, this.t - this.lastSay > 5);
@@ -348,6 +350,10 @@ export class Brain {
     if (this.asleep) return;
     this.glance(x); if (z.say) this.say(typeof z.say === 'function' ? z.say(this.io.now()) : z.say, this.t - this.lastSay > 4);
   }
+  /** Thunder, near 0..1. A big one makes it jump, unless it is asleep or already up to something. */
+  thunder(near) { if (near < 0.72 || this.asleep || this.C.moving || this.C.hop || this.C.anim === 'type' && chance(0.4)) return; if (this.overlay('startled', 0.9)) { this.sfx('eep'); this.say(LINES.storm, this.t - this.lastSay > 12); } }
+  /** The first drops of a shower. */
+  rained() { if (!this.asleep && !this.C.moving) this.say(LINES.drizzle, this.t - this.lastSay > 12); }
   glance(x) { const C = this.C; if (!C.moving && !C.sit) { C.face = clamp((x - C.x) / 160, -0.7, 0.7); } }
 }
 

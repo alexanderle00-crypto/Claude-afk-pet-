@@ -6,6 +6,7 @@ Claw'd is a small coral creature living a real day in a cozy two-room apartment 
 
 ![Claw'd coding at the desk](docs/coding.png)
 ![An evening on the sofa](docs/evening.png)
+![A storm outside](docs/storm.png)
 
 Free, with no login, ads, tracking or server. Settings stay on your phone.
 
@@ -14,6 +15,10 @@ Free, with no login, ads, tracking or server. Settings stay on your phone.
 1. Open the link in **Safari**.
 2. Tap **Share**, then **Add to Home Screen**.
 3. Open it from the new icon and turn the phone sideways. After the first visit it also works offline.
+
+### Sound
+
+Phones only let a web page make sound after a touch, so tap the room once each time you open it. The silent switch mutes it, unless you turn on **Play in silent mode** in settings. The weather is invented from the date, not your real forecast, and settings can hold it on rain or a storm.
 
 ### Keeping the screen on
 
@@ -28,9 +33,10 @@ If the screen still sleeps, set **Settings > Display & Brightness > Auto-Lock > 
 ## Things to do
 
 - Tap Claw'd. Tap the laptop, bed, coffee machine, fridge, sofa, TV, lamps, window and more.
+- Listen: rain, wind, thunder, birds and crickets outside, small noises indoors, and a lo-fi radio that writes its own music. The note button turns the music on or off, and the speaker button mutes everything.
 - Swipe to look into the other room.
 - The list button picks an activity. **Follow the day** returns to the schedule.
-- The sliders button opens settings: schedule times, clock format, daylight, sound, animation, Claw'd's name, colour and clothes, and the room's decorations.
+- The sliders button opens settings: schedule times, clock format, daylight, weather, sound and volumes, animation, Claw'd's name, colour and clothes, and the room's decorations.
 
 ## For tinkering
 
@@ -52,7 +58,7 @@ The tests live through whole days without a browser: every activity, every tap t
 | --- | --- |
 | `js/brain.js` | what Claw'd does and why |
 | `js/character.js` | its body, poses and clothes |
-| `js/schedule.js`, `js/daylight.js` | the day, and the sun |
+| `js/schedule.js`, `js/daylight.js`, `js/weather.js` | the day, the sun and the weather |
 | `js/art-*.js`, `js/props.js`, `js/city.js` | the rooms, objects and view |
 | `js/world.js` | lighting, camera and drawing |
 | `js/ui.js`, `js/store.js`, `js/audio.js` | settings, saving and sound |

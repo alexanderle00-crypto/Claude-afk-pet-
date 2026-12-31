@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { blockAt, tidySchedule, DEFAULT_SCHEDULE, BLOCK_NAMES } from '../js/schedule.js';
 import { skyAt, solarHour, sunTimes } from '../js/daylight.js';
+import { Weather, forecast, weathered } from '../js/weather.js';
+import { load, save } from '../js/store.js';
 import { Brain, ZONES } from '../js/brain.js';
 import { Character, ANIMS } from '../js/character.js';
 import { LAMPS, BW, SPOTS } from '../js/layout.js';
@@ -63,4 +65,22 @@ test('any order of blocks works', () => {
 });
 test('a hand-picked activity resumes in place after reopening', () => {
   for (const [id, spot] of [['tv', 'sofa'], ['sleep', 'bed'], ['work', 'desk']]) { const L = life(15); L.B.manual = id; L.B.sync(); assert.equal(L.C.at, spot); L.run(20); assert.equal(L.C.at, spot); }
+});
+test('the invented forecast holds still, varies, and dims the light', () => {
+  assert.equal(forecast(at(9, 1)), forecast(at(11, 59))); const seen = {}; for (let d = 1; d < 200; d++) for (let h = 0; h < 24; h += 3) { const k = forecast(new Date(2026, 0, d, h)); seen[k] = (seen[k] || 0) + 1; }
+  assert.ok(seen.clear > seen.rain && seen.rain > seen.storm && seen.storm > 40);
+  const w = new Weather(), noon = skyAt(12); w.update(0, 'clear', true); assert.equal(weathered(noon, w).dark, 0);
+  w.update(1, 'storm'); assert.ok(w.rain > 0 && w.rain < 0.5, 'eases in'); for (let i = 0; i < 400; i++) w.update(0.1, 'storm'); const s = weathered(noon, w); assert.ok(s.dark > 0.42, 'lamps come on'); assert.ok(s.beam < noon.beam / 4);
+});
+test('lightning always brings thunder, but never a flash in calm mode or a strobe', () => {
+  for (const calm of [false, true]) { const w = new Weather(); let bolts = 0, last = -99, t = 0; w.onBolt = (near, delay) => { bolts++; assert.ok(delay > 0 && near <= 1 && t - last > 10); last = t; }; for (; t < 600; t += 0.05) { w.update(0.05, 'storm', calm); assert.ok(w.flash <= 1 && (!calm || w.flash === 0)); } assert.ok(bolts > 12); }
+});
+test('thunder makes it jump, but never wakes it or knocks it off its feet', () => {
+  for (const h of [2, 10, 20]) { const L = life(h), was = L.C.at; for (let i = 0; i < 12; i++) { L.B.thunder(1); L.run(3); } if (h === 2) { assert.equal(L.C.at, was); assert.equal(L.said.length, 0); } }
+});
+test('older settings are carried over, and nonsense is ignored', () => {
+  const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) };
+  box['tinylife.v1'] = JSON.stringify({ name: 'Pip', sound: false, music: false, hat: 'beanie' }); let s = load(); assert.deepEqual([s.name, s.sound, s.music, s.hat], ["Claw'd", true, true, 'beanie']);
+  s.music = false; s.muted = true; s.vMus = 0.25; save(s); s = load(); assert.deepEqual([s.music, s.muted, s.vMus], [false, true, 0.25]);
+  box['tinylife.v1'] = JSON.stringify({ v: 2, vFx: 'loud', vAmb: 9, weather: 'frogs', tape: 3 }); s = load(); assert.deepEqual([s.vFx, s.vAmb, s.weather, s.tape], [0.8, 1, 'auto', 'auto']);
 });
