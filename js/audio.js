@@ -14,8 +14,19 @@ const TAPES = {
 };
 export const TAPE_NAMES = { auto: 'Suits the moment', home: 'Living room', morning: 'Morning', rainy: 'Rainy day', sleepy: 'Sleepy' };
 
+/* Every sound belongs to one of these, and each has its own slider in settings. */
+export const LEVELS = {
+  weather: { vRain: 'Rain', vWind: 'Wind', vThunder: 'Thunder', vNature: 'Birds and crickets', vCity: 'City and cars', vTv: 'TV' },
+  effects: { vSteps: 'Footsteps', vTyping: 'Typing and clicks', vVoice: "Voice", vKitchen: 'Coffee and cooking', vOther: 'Everything else' },
+};
+export const LEVEL_KEYS = Object.values(LEVELS).flatMap(Object.keys);
+export const LEVEL_DEFAULT = 0.7;
+const BALANCE = { vSteps: 1.6, vTyping: 1.6, vKitchen: 1.3, vVoice: 0.75 }; // so that equal sliders sound about equal
+const OWNER = {};
+for (const [k, list] of Object.entries({ vSteps: 'step land hop', vTyping: 'key click', vVoice: 'say mumble yawn stretch giggle eep breath sneeze', vKitchen: 'brew sip fridge crunch chop sizzle plate water' })) for (const n of list.split(' ')) OWNER[n] = k;
+
 export class Sound {
-  constructor() { this.ctx = null; this.at = 0; this.o = { muted: false, sound: true, ambience: true, music: true, vFx: 0.8, vAmb: 0.8, vMus: 0.6, tape: 'auto', quiet: true, silent: false }; this.env = {}; this.due = {}; }
+  constructor() { this.ctx = null; this.at = 0; this.o = { muted: false, sound: true, ambience: true, music: true, vFx: 0.8, vAmb: 0.8, vMus: 0.6, tape: 'auto', quiet: true, silent: false }; this.env = {}; this.due = {}; this.peek = {}; for (const k of LEVEL_KEYS) this.o[k] = LEVEL_DEFAULT; }
   get wanted() { const o = this.o; return !o.muted && (o.sound || o.ambience || o.music); }
   get running() { return this.ctx?.state === 'running'; }
 
@@ -46,10 +57,12 @@ export class Sound {
     // a small wooden room
     const n = (c.sampleRate * 1.5) | 0, imp = c.createBuffer(2, n, c.sampleRate); for (const ch of [0, 1]) { const d = imp.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { lp += (Math.random() * 2 - 1 - lp) * 0.35; d[i] = lp * (1 - i / n) ** 5; } }
     this.room = c.createConvolver(); this.room.buffer = imp; const fxWet = G(0.16, this.fx); this.fxIn = G(1, this.fx); this.roomFx = G(1); this.fxIn.connect(this.roomFx).connect(this.room); this.room.connect(fxWet);
+    this.trim = {}; for (const [group, to] of [['weather', this.amb], ['effects', this.fxIn]]) for (const k in LEVELS[group]) this.trim[k] = G(1, to);
     this.buildWeather(G); this.buildRadio(G, imp); this.mix(true);
   }
   mix(now) {
     if (!this.ctx) return; const o = this.o, hush = o.quiet && this.env.asleep, to = (g, v, s) => { if (now) g.gain.value = v; else g.gain.setTargetAtTime(v, this.ctx.currentTime, s); }, cur = (v) => v * v * 1.25; // sliders feel even when squared
+    for (const k of LEVEL_KEYS) to(this.trim[k], (o[k] / LEVEL_DEFAULT) ** 2 * (BALANCE[k] || 1), 0.06);
     to(this.master, this.wanted ? 1 : 0, 0.12); to(this.fx, o.sound ? cur(o.vFx) * (hush ? 0.35 : 1) : 0, 0.12);
     to(this.amb, o.ambience ? cur(o.vAmb) * (hush ? 0.6 : 1) : 0, hush ? 2 : 0.3); to(this.mus, o.music && !hush ? cur(o.vMus) : 0, hush ? 5 : 0.35);
   }
@@ -67,24 +80,24 @@ export class Sound {
   env1(g, t, vol, attack, dur) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(dur, attack + 0.01)); }
   tone(f, dur, { type = 'sine', vol = 0.1, to, at = 0, attack = 0.005, out } = {}) {
     const c = this.ctx, t = c.currentTime + this.at + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
-    this.env1(g, t, vol, attack, dur); o.connect(g).connect(out || this.fxIn); o.start(t); o.stop(t + dur + 0.05);
+    this.env1(g, t, vol, attack, dur); o.connect(g).connect(out || this.bus || this.fxIn); o.start(t); o.stop(t + dur + 0.05);
   }
   hiss(dur, { f = 1000, q = 1, vol = 0.1, type = 'bandpass', at = 0, to, attack = 0.01, out, buf } = {}) {
     const c = this.ctx, t = c.currentTime + this.at + at, s = c.createBufferSource(), g = c.createGain(), b = this.filter(type, f, q); s.buffer = buf || this.white; s.loop = true; b.frequency.setValueAtTime(f, t); if (to) b.frequency.linearRampToValueAtTime(to, t + dur);
-    this.env1(g, t, vol, attack, dur); s.connect(b).connect(g).connect(out || this.fxIn); s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
+    this.env1(g, t, vol, attack, dur); s.connect(b).connect(g).connect(out || this.bus || this.fxIn); s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
   }
   /** A little creature voice: a wobbly vowel sliding from one pitch to another. */
   voice(f, to, dur, { vol = 0.08, at = 0, vowel = 900 } = {}) {
     const c = this.ctx, t = c.currentTime + this.at + at, o = c.createOscillator(), v = c.createOscillator(), vg = c.createGain(), g = c.createGain(), b = this.filter('lowpass', vowel * 1.8, 2.5); o.type = 'triangle';
     o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); v.frequency.value = 7; vg.gain.value = f * 0.02; v.connect(vg).connect(o.frequency); b.frequency.setValueAtTime(vowel, t); b.frequency.linearRampToValueAtTime(vowel * 2, t + dur * 0.4); b.frequency.linearRampToValueAtTime(vowel * 0.8, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.05, dur * 0.3)); g.gain.setValueAtTime(vol, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(b).connect(g).connect(this.fxIn); for (const n of [o, v]) { n.start(t); n.stop(t + dur + 0.05); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.05, dur * 0.3)); g.gain.setValueAtTime(vol, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(b).connect(g).connect(this.bus || this.fxIn); for (const n of [o, v]) { n.start(t); n.stop(t + dur + 0.05); }
   }
 
   /* ================= what the resident does ================= */
   play(n, at = 0) {
     if (!this.o.sound || !this.ctx || !(this.running || this.offline)) return;
-    const T = (...a) => this.tone(...a), N = (...a) => this.hiss(...a), V = (...a) => this.voice(...a); this.at = at;
-    FX[n]?.(T, N, V); this.at = 0;
+    const T = (...a) => this.tone(...a), N = (...a) => this.hiss(...a), V = (...a) => this.voice(...a); this.at = at; this.bus = this.trim[OWNER[n] || 'vOther'];
+    FX[n]?.(T, N, V); this.at = 0; this.bus = null;
   }
 
   /* ================= weather and the world outside ================= */
@@ -96,7 +109,7 @@ export class Sound {
       for (let i = 0; i < (d.length / sr) * per; i++) { const k = kinds[(Math.random() * 36) | 0], q = (Math.random() * d.length) | 0, a = vol * Math.random() ** 3, len = Math.min(d.length - q, k.length); for (let j = 0; j < len; j++) d[q + j] += k[j] * a; }
     };
     this.rainBuf = this.loop(7, (d, ch, sr) => drops(d, sr, 420, 1700, 6500, 0.8, 3, 0.5)); this.sillBuf = this.loop(11, (d, ch, sr) => drops(d, sr, 9, 420, 1500, 5, 15, 0.7));
-    const w = (this.w = { wash: G(0, this.amb), drops: G(0, this.amb), sill: G(0, this.amb), wind: G(0, this.amb), city: G(0, this.amb) });
+    const w = (this.w = { wash: G(0, this.trim.vRain), drops: G(0, this.trim.vRain), sill: G(0, this.trim.vRain), wind: G(0, this.trim.vWind), city: G(0, this.trim.vCity) });
     this.washLp = this.filter('lowpass', 2600, 0.4, w.wash); this.source(this.pink, this.filter('highpass', 260, 0.4, this.washLp)); this.source(this.rainBuf, this.filter('lowpass', 5200, 0.3, w.drops)); this.source(this.sillBuf, w.sill);
     const c = this.ctx, lfo = (f, d, p) => { const o = c.createOscillator(), g = G(d, p); o.frequency.value = f; o.connect(g); o.start(); };
     const gust = G(0.55, w.wind); lfo(0.071, 0.26, gust.gain); lfo(0.173, 0.18, gust.gain); const howl = this.filter('bandpass', 420, 1.1, gust); lfo(0.093, 150, howl.frequency); this.source(this.pink, howl, 0.8);
@@ -106,21 +119,30 @@ export class Sound {
   /** Called a few times a second with what is going on outside and in. */
   update(env) {
     const was = this.env.asleep; this.env = env; if (!this.ctx || !(this.running || this.offline)) return;
-    const now = this.ctx.currentTime, w = this.w, to = (g, v) => g.gain.setTargetAtTime(v, now, 0.8), { rain = 0, wind = 0, storm = 0, cloud = 0, dark = 0 } = env;
+    const now = this.ctx.currentTime, w = this.w, to = (g, v) => g.gain.setTargetAtTime(v, now, 0.8), { storm = 0, cloud = 0, dark = 0 } = env, seen = (k, v, least) => (this.peek[k] > now ? Math.max(v, least) : v), rain = seen('vRain', env.rain || 0, 0.6), wind = seen('vWind', env.wind || 0, 0.8);
     if (was !== env.asleep) this.mix();
     to(w.wash, rain * 0.3 + storm * 0.16); to(w.drops, Math.min(1, rain * 1.5) * 0.42); to(w.sill, Math.min(1, rain * 1.3) * 0.34); to(w.wind, wind * wind * 0.75); to(w.city, 0.1 * (1 - rain * 0.6)); this.washLp.frequency.setTargetAtTime(1500 + rain * 2300, now, 1);
     if (this.o.ambience) {
       const every = (k, a, b, fn) => { this.due[k] ??= now + rand(a, b) * 0.4; if (now >= this.due[k]) { this.due[k] = now + rand(a, b); fn(); } };
       if (rain < 0.15 && dark < 0.4 && cloud < 0.9) every('bird', 5, 17, () => this.bird());
       if (rain < 0.15 && dark > 0.8) every('cricket', 2.4, 5.5, () => this.cricket());
-      every('car', 24, 70, () => { const g = this.pan(rand(-0.7, 0.7), this.amb); this.hiss(rand(4, 6), { f: 260, to: 520, q: 0.8, vol: rain > 0.3 ? 0.1 : 0.06, attack: 2.2, out: g, buf: this.pink }); });
+      every('car', 24, 70, () => { const g = this.pan(rand(-0.7, 0.7), this.trim.vCity); this.hiss(rand(4, 6), { f: 260, to: 520, q: 0.8, vol: rain > 0.3 ? 0.1 : 0.06, attack: 2.2, out: g, buf: this.pink }); });
       if (env.tv > 0.5) every('tv', 0.5, 1.7, () => this.telly());
     }
     this.pump(now + 2.6);
   }
-  bird() { const f = rand(2300, 3500), p = this.pan(rand(-0.8, 0.8), this.amb), n = 2 + ((Math.random() * 4) | 0), up = Math.random() < 0.5; for (let i = 0; i < n; i++) this.tone(f * rand(0.95, 1.08), rand(0.07, 0.13), { vol: rand(0.012, 0.028), to: f * (up ? 1.25 : 0.8), at: i * rand(0.13, 0.19), attack: 0.02, out: p }); }
-  cricket() { const p = this.pan(rand(-0.9, 0.9), this.amb), f = rand(3900, 4300); for (let i = 0; i < 3; i++) this.tone(f, 0.045, { vol: 0.009, at: i * 0.06, attack: 0.015, out: p }); }
-  telly() { const b = this.filter('bandpass', 700, 1.2, this.amb); let at = 0; const f = pick([130, 165, 210]); for (let i = 0; i < 2 + Math.random() * 5; i++) { const d = rand(0.07, 0.16); this.tone(f * rand(0.85, 1.25), d, { type: 'sawtooth', vol: 0.045, to: f * rand(0.8, 1.2), at, attack: 0.02, out: b }); at += d + rand(0.01, 0.05); } }
+  /** Let a slider be heard: a short taste of whatever it controls. */
+  preview(k) {
+    if (!this.running) return; const go = (n, times = 1, gap = 0.3) => { for (let i = 0; i < times; i++) this.play(n, i * gap); };
+    ({
+      vRain: () => { this.peek.vRain = this.ctx.currentTime + 3; }, vWind: () => { this.peek.vWind = this.ctx.currentTime + 4; }, vThunder: () => this.thunder(0.6), vNature: () => { this.bird(); this.at = 1; this.cricket(); this.at = 0; }, vTv: () => { this.telly(); this.at = 0.8; this.telly(); this.at = 0; },
+      vCity: () => this.hiss(2.6, { f: 260, to: 560, q: 0.8, vol: 0.14, attack: 1, out: this.trim.vCity, buf: this.pink }),
+      vSteps: () => go('step', 4, 0.26), vTyping: () => go('key', 7, 0.12), vVoice: () => go('say'), vKitchen: () => { go('chop', 4, 0.2); this.play('plate', 0.95); }, vOther: () => { this.play('page'); this.play('spark', 0.45); }, vFx: () => { go('step', 2, 0.26); this.play('say', 0.6); }, vAmb: () => { this.peek.vRain = this.ctx.currentTime + 3; },
+    })[k]?.(); this.update(this.env);
+  }
+  bird() { const f = rand(2300, 3500), p = this.pan(rand(-0.8, 0.8), this.trim.vNature), n = 2 + ((Math.random() * 4) | 0), up = Math.random() < 0.5; for (let i = 0; i < n; i++) this.tone(f * rand(0.95, 1.08), rand(0.07, 0.13), { vol: rand(0.012, 0.028), to: f * (up ? 1.25 : 0.8), at: i * rand(0.13, 0.19), attack: 0.02, out: p }); }
+  cricket() { const p = this.pan(rand(-0.9, 0.9), this.trim.vNature), f = rand(3900, 4300); for (let i = 0; i < 3; i++) this.tone(f, 0.045, { vol: 0.009, at: i * 0.06, attack: 0.015, out: p }); }
+  telly() { const b = this.filter('bandpass', 700, 1.2, this.trim.vTv); let at = 0; const f = pick([130, 165, 210]); for (let i = 0; i < 2 + Math.random() * 5; i++) { const d = rand(0.07, 0.16); this.tone(f * rand(0.85, 1.25), d, { type: 'sawtooth', vol: 0.045, to: f * rand(0.8, 1.2), at, attack: 0.02, out: b }); at += d + rand(0.01, 0.05); } }
   /** near 0..1: a far grumble, or a crack overhead and a long roll. Shaped so phone speakers can carry it. */
   thunder(near, delay = 0) {
     if (!this.ctx || !this.o.ambience || !(this.running || this.offline)) return;
@@ -136,7 +158,7 @@ export class Sound {
         d[i] = Math.tanh(lo2 * e * 9 + crack) * Math.min(1, (secs - t) * 1.2) * 0.8;
       }
     }
-    const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = 0.3 + near * 0.6; s.connect(this.filter('highpass', 55, 0.5, g)); g.connect(this.pan(rand(-0.4, 0.4), this.amb)); s.start(c.currentTime + this.at + delay);
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = 0.3 + near * 0.6; s.connect(this.filter('highpass', 55, 0.5, g)); g.connect(this.pan(rand(-0.4, 0.4), this.trim.vThunder)); s.start(c.currentTime + this.at + delay);
   }
 
   /* ================= the radio ================= */

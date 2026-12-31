@@ -3,7 +3,7 @@ import { World } from './world.js';
 import { Character, COLORS } from './character.js';
 import { Brain, ZONES, hit } from './brain.js';
 import { skyAt, solarHour, sunTimes, PRESETS } from './daylight.js';
-import { Sound } from './audio.js';
+import { Sound, LEVEL_KEYS } from './audio.js';
 import { forecast, weathered } from './weather.js';
 import { load, save } from './store.js';
 import { toMin } from './schedule.js';
@@ -35,7 +35,7 @@ const brain = new Brain(pet, world, {
 });
 world.wx.onBolt = (near, delay) => { sound.thunder(near, delay); setTimeout(() => brain.thunder(near), delay * 1000 + 120); };
 const abed = () => brain.asleep || (brain.busy === 'sleep' && pet.at === 'bed'); // a sleepy grumble still counts as asleep
-const AUDIO = ['muted', 'sound', 'ambience', 'music', 'vFx', 'vAmb', 'vMus', 'tape', 'quiet', 'silent'], levels = () => Object.fromEntries(AUDIO.map((k) => [k, S[k]]));
+const AUDIO = ['muted', 'sound', 'ambience', 'music', 'vFx', 'vAmb', 'vMus', 'tape', 'quiet', 'silent', ...LEVEL_KEYS], levels = () => Object.fromEntries(AUDIO.map((k) => [k, S[k]]));
 const look = () => ({ wall: S.wall, rug: S.rug, blanket: S.blanket, fairy: S.fairy, plants: S.plants, posters: S.posters, color: S.color, hat: S.hat, glasses: S.glasses, scarf: S.scarf });
 
 /* ---------- keeping the screen on ---------- */
@@ -61,7 +61,7 @@ function change(key, value) {
 }
 /** Manual activity: stays until "Follow the day" is pressed. */
 function choose(id) { S.auto = !id; S.manual = id; save(S); brain.setManual(id); ui.refresh(); ui.wake(); }
-const ui = new UI({ S, change, choose, brain, wake, COLORS, now, sunTimes: () => sunTimes(now(), zone), hasSound: () => (sound.wanted ? sound.running : null), dozing: () => S.quiet && abed() });
+const ui = new UI({ S, change, choose, brain, wake, COLORS, now, sunTimes: () => sunTimes(now(), zone), preview: (k) => sound.preview(k), hasSound: () => (sound.wanted ? sound.running : null), dozing: () => S.quiet && abed() });
 
 /* ---------- clock ---------- */
 let lastSec = -1, lastStatus = '';
@@ -82,7 +82,9 @@ function tickClock(force) {
 /* ---------- layout ---------- */
 function resize() {
   const w = innerWidth, h = innerHeight; if (!w || !h) return;
+  $('clock').style.transition = 'none'; setTimeout(() => { $('clock').style.transition = ''; }, 200); // jump to its new place, do not drift there
   world.resize(w, h, Math.min(3, devicePixelRatio || 1)); root.style.setProperty('--u', world.scale * (world.wide ? 0.9 : 1) + 'px'); root.style.setProperty('--band', world.top + 'px'); root.classList.toggle('tall', world.tall); root.classList.toggle('wide', world.wide);
+  if (world.wx.ready) tickClock(true);
   if (world.stale || !world.rooms) world.paint(look()); world.dirty = [true, true];
 }
 let rt; const later = () => { clearTimeout(rt); rt = setTimeout(resize, 90); };

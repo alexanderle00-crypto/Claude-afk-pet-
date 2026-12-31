@@ -1,6 +1,6 @@
 // The two drawers: "what should it do" and settings.
 import { BLOCK_NAMES, DEFAULT_SCHEDULE, tidySchedule, blockAt } from './schedule.js';
-import { TAPE_NAMES } from './audio.js';
+import { TAPE_NAMES, LEVELS, LEVEL_KEYS, LEVEL_DEFAULT } from './audio.js';
 import { WEATHER } from './weather.js';
 import { WALLS, RUGS, BLANKETS } from './layout.js';
 
@@ -47,9 +47,20 @@ export class UI {
     const sw = (k, label, note) => out.push(el('label', { className: 'row' }, el('span', {}, label, note ? el('small', { textContent: note }) : null), el('input', { type: 'checkbox', className: 'sw', id: 'set-' + k, checked: S[k], role: 'switch', onchange: (e) => redo(k, e.target.checked) })));
     const chips = (k, opts) => out.push(el('div', { className: 'chips' }, ...opts.map(([v, t]) => el('button', { textContent: t, 'aria-pressed': S[k] === v, onclick: () => redo(k, v) }))));
     const dots = (k, opts) => out.push(el('div', { className: 'chips' }, ...opts.map(([v, c]) => { const b = el('button', { className: 'dot', 'aria-label': v, title: v, 'aria-pressed': S[k] === v, onclick: () => redo(k, v) }); b.style.setProperty('--c', c); return b; })));
-    const slide = (k, name) => { const i = el('input', { type: 'range', min: 0, max: 100, step: 1, id: 'set-' + k, 'aria-label': name, oninput: () => { i.style.setProperty('--v', i.value + '%'); change(k, i.value / 100); } }); i.value = Math.round(S[k] * 100); i.style.setProperty('--v', i.value + '%'); out.push(el('label', { className: 'row' }, el('span', {}, name), i)); };
+    const slide = (k, name) => {
+      const i = el('input', { type: 'range', min: 0, max: 100, step: 1, id: 'set-' + k, 'aria-label': name + ' volume' }), n = el('output'), show = () => { i.style.setProperty('--v', i.value + '%'); n.textContent = +i.value ? i.value : 'Off'; };
+      i.value = Math.round(S[k] * 100); show(); i.oninput = () => { show(); change(k, i.value / 100); }; i.onchange = () => this.app.preview(k);
+      out.push(el('label', { className: 'row slide' }, el('span', {}, name), i, n));
+    };
     const label = (t) => out.push(el('p', { textContent: t }));
 
+    h2('Sound'); sw('muted', 'Mute everything');
+    sw('music', 'Lo-fi music', 'Or tap the little radio on the bookcase'); if (S.music) { slide('vMus', 'Music'); label('Tape'); chips('tape', Object.entries(TAPE_NAMES)); }
+    sw('ambience', 'Weather and surroundings'); if (S.ambience) { slide('vAmb', 'All of these'); for (const k in LEVELS.weather) slide(k, LEVELS.weather[k]); }
+    sw('sound', 'Sound effects'); if (S.sound) { slide('vFx', 'All of these'); for (const k in LEVELS.effects) slide(k, k === 'vVoice' ? `${S.name}'s voice` : LEVELS.effects[k]); }
+    out.push(el('button', { className: 'plain', textContent: 'Reset volumes', onclick: () => { for (const k of LEVEL_KEYS) change(k, LEVEL_DEFAULT); change('vAmb', 0.8); change('vFx', 0.8); redo('vMus', 0.6); } }));
+    sw('quiet', 'Quieter while asleep', 'Music stops and the rest turns down'); sw('silent', 'Play in silent mode', 'Ignores the silent switch, but pauses music from other apps');
+    p('Hearing nothing? Tap the room once, turn the volume up, and check that the phone is not in silent mode.');
     h2('The day'); sw('auto', 'Automatic schedule', 'Follows the real time on this phone'); this.schedule(out);
     h2('Clock'); chips('h24', [[false, '12-hour'], [true, '24-hour']]); sw('seconds', 'Show seconds');
     h2('Day and night'); chips('sky', [['auto', 'Real time'], ['day', 'Always day'], ['golden', 'Golden hour'], ['night', 'Always night']]);
@@ -59,15 +70,6 @@ export class UI {
     }
     sw('dim', 'Dim while asleep', 'A darker screen at night, once it has gone to bed');
     h2('Weather outside'); chips('weather', Object.entries(WEATHER)); if (S.weather === 'auto') p('Invented from the date, not your real weather, so it needs no location. A new spell can start every three hours.');
-    h2('Sound'); sw('muted', 'Mute everything');
-    if (!S.muted) {
-      sw('music', 'Lo-fi music', 'Or tap the little radio on the bookcase'); if (S.music) { slide('vMus', 'Music volume'); label('Tape'); chips('tape', Object.entries(TAPE_NAMES)); }
-      sw('ambience', 'Weather and city', 'Rain, wind, thunder, birds, crickets'); if (S.ambience) slide('vAmb', 'Weather volume');
-      sw('sound', 'Sound effects', 'Footsteps, typing, cooking, little noises'); if (S.sound) slide('vFx', 'Effects volume');
-      sw('quiet', 'Quieter while asleep', 'Music stops and the rest turns down');
-      sw('silent', 'Play in silent mode', 'Ignores the silent switch, but pauses music from other apps');
-      p('Hearing nothing? Tap the room once, turn the volume up, and check that the phone is not in silent mode.');
-    }
     h2('Character'); out.push(el('label', { className: 'row' }, el('span', {}, 'Name'), el('input', { type: 'text', id: 'set-name', value: S.name, maxLength: 14, autocomplete: 'off', onchange: (e) => redo('name', e.target.value.trim() || "Claw'd") })));
     label('Colour'); dots('color', Object.entries(COLORS)); label('On its head'); chips('hat', [['none', 'Nothing'], ['sprout', 'Sprout'], ['beanie', 'Beanie'], ['beret', 'Beret'], ['bow', 'Bow'], ['headphones', 'Headphones']]); sw('glasses', 'Glasses'); sw('scarf', 'Scarf');
     h2('Rooms'); label('Walls'); dots('wall', Object.entries(WALLS).map(([k, v]) => [k, v[0]])); label('Rug'); dots('rug', Object.entries(RUGS).map(([k, v]) => [k, v[0]])); label('Blanket'); dots('blanket', Object.entries(BLANKETS).map(([k, v]) => [k, v[0]]));

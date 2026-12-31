@@ -5,6 +5,7 @@ import { blockAt, tidySchedule, DEFAULT_SCHEDULE, BLOCK_NAMES } from '../js/sche
 import { skyAt, solarHour, sunTimes } from '../js/daylight.js';
 import { Weather, forecast, weathered } from '../js/weather.js';
 import { load, save } from '../js/store.js';
+import { LEVEL_KEYS } from '../js/audio.js';
 import { Brain, ZONES } from '../js/brain.js';
 import { Character, ANIMS } from '../js/character.js';
 import { LAMPS, BW, SPOTS } from '../js/layout.js';
@@ -83,4 +84,8 @@ test('older settings are carried over, and nonsense is ignored', () => {
   box['tinylife.v1'] = JSON.stringify({ name: 'Pip', sound: false, music: false, hat: 'beanie' }); let s = load(); assert.deepEqual([s.name, s.sound, s.music, s.hat], ["Claw'd", true, true, 'beanie']);
   s.music = false; s.muted = true; s.vMus = 0.25; save(s); s = load(); assert.deepEqual([s.music, s.muted, s.vMus], [false, true, 0.25]);
   box['tinylife.v1'] = JSON.stringify({ v: 2, vFx: 'loud', vAmb: 9, weather: 'frogs', tape: 3 }); s = load(); assert.deepEqual([s.vFx, s.vAmb, s.weather, s.tape], [0.8, 1, 'auto', 'auto']);
+});
+test('each sound keeps its own volume', () => {
+  const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) };
+  let s = load(); assert.ok(LEVEL_KEYS.length === 11 && LEVEL_KEYS.every((k) => s[k] === 0.7)); LEVEL_KEYS.forEach((k, i) => { s[k] = i / 10; }); save(s); s = load(); LEVEL_KEYS.forEach((k, i) => assert.equal(s[k], i / 10));
 });

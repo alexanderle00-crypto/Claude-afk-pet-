@@ -33,7 +33,7 @@ If the screen still sleeps, set **Settings > Display & Brightness > Auto-Lock > 
 ## Things to do
 
 - Tap Claw'd. Tap the laptop, bed, coffee machine, fridge, sofa, TV, lamps, window and more.
-- Listen: rain, wind, thunder, birds and crickets outside, small noises indoors, and a lo-fi radio that writes its own music. The note button turns the music on or off, and the speaker button mutes everything.
+- Listen: rain, wind, thunder, birds and crickets outside, small noises indoors, and a lo-fi radio that writes its own music. The note button turns the music on or off, and the speaker button mutes everything. Each sound has its own volume in settings.
 - Swipe to look into the other room.
 - The list button picks an activity. **Follow the day** returns to the schedule.
 - The sliders button opens settings: schedule times, clock format, daylight, weather, sound and volumes, animation, Claw'd's name, colour and clothes, and the room's decorations.
