@@ -1,0 +1,25 @@
+// Settings, kept on this phone only.
+import { DEFAULT_SCHEDULE, tidySchedule } from './schedule.js';
+const KEY = 'tinylife.v1';
+export const DEFAULTS = {
+  auto: true, manual: null, h24: null, seconds: true, sky: 'auto', rise: '', set: '', sound: false, music: false, motion: true, dim: true, wake: true,
+  name: 'Pip', color: 'coral', hat: 'none', glasses: false, scarf: false,
+  wall: 'cream', rug: 'cream', blanket: 'oat', fairy: true, plants: true, posters: true, hinted: false,
+  schedule: DEFAULT_SCHEDULE,
+};
+const ONE_OF = {
+  sky: ['auto', 'day', 'golden', 'night'], color: ['coral', 'peach', 'honey', 'sage', 'sky', 'plum', 'cocoa'], hat: ['none', 'beanie', 'sprout', 'beret', 'bow', 'headphones'],
+  wall: ['cream', 'sage', 'clay', 'dusk'], rug: ['cream', 'rust', 'olive'], blanket: ['oat', 'olive', 'plum', 'navy'],
+};
+export function load() {
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* first run, or private browsing */ }
+  const s = { ...DEFAULTS };
+  for (const k in DEFAULTS) {
+    const v = saved[k]; if (v === undefined || v === null) continue;
+    if (ONE_OF[k]) { if (ONE_OF[k].includes(v)) s[k] = v; } else if (typeof DEFAULTS[k] === 'boolean') s[k] = !!v; else s[k] = v;
+  }
+  s.name = String(s.name).slice(0, 14); s.schedule = tidySchedule(s.schedule);
+  if (s.h24 === null) { try { s.h24 = /^h2[34]/.test(new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle || ''); } catch { s.h24 = false; } }
+  return s;
+}
+export function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage full or blocked: carry on */ } }

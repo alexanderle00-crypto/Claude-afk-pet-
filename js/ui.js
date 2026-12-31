@@ -1,0 +1,79 @@
+// The two drawers: "what should it do" and settings.
+import { BLOCK_NAMES, DEFAULT_SCHEDULE, tidySchedule, blockAt } from './schedule.js';
+import { WALLS, RUGS, BLANKETS } from './layout.js';
+
+const $ = (id) => document.getElementById(id), root = document.documentElement;
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); for (const k in props) if (k.includes('-') || k === 'role') n.setAttribute(k, props[k]); n.append(...kids.filter((x) => x != null)); return n; };
+const X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const ORDER = ['sleep', 'coffee', 'breakfast', 'ready', 'work', 'lunch', 'cook', 'drink', 'tv', 'read', 'sofa', 'window', 'bedsit', 'snack', 'clean', 'wash', 'plants', 'stretch', 'dance', 'wander', 'nothing', 'odd'];
+const pad = (n) => String(n).padStart(2, '0'), hm = (h) => { const m = Math.round(h * 60); return `${pad((m / 60) | 0)}:${pad(m % 60)}`; };
+
+export class UI {
+  constructor(app) {
+    this.app = app; this.view = null;
+    $('btnDo').onclick = () => this.open('do'); $('btnSet').onclick = () => this.open('settings'); $('btnClose').onclick = $('scrim').onclick = () => this.close(); $('btnAuto').onclick = () => { app.choose(null); this.toast('Back to following the day'); };
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') this.close(); });
+    $('tools').addEventListener('focusin', () => this.wake());
+  }
+  start() {
+    this.refresh(); this.wake(6000); const S = this.app.S; if (S.hinted) return; S.hinted = true; this.app.change('hinted', true);
+    const alone = navigator.standalone || matchMedia('(display-mode: standalone)').matches, ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    setTimeout(() => this.view || this.toast(ios && !alone ? 'For full screen: tap Share, then Add to Home Screen' : `Tap ${S.name}, or anything in the room`, 7000), 2500);
+  }
+  /** Buttons fade away when nobody is touching the screen. */
+  wake(ms = 5000) { root.classList.add('awake'); clearTimeout(this.t); this.t = setTimeout(() => { if (!root.classList.contains('open')) root.classList.remove('awake'); }, ms); }
+  toast(text, ms = 2600) { const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => t.classList.remove('on'), ms); }
+  open(view) { this.view = view; $('toast').classList.remove('on'); this.draw(); root.classList.add('open'); $('panel').inert = false; $('panelBody').scrollTop = 0; $('btnClose').focus({ preventScroll: true }); this.wake(); }
+  close() { if (!root.classList.contains('open')) return; root.classList.remove('open'); $('panel').inert = true; this.view = null; document.activeElement?.blur(); this.wake(1500); }
+  refresh() { $('btnAuto').hidden = this.app.S.auto; if (this.view) this.draw(); }
+  draw() { const b = $('panelBody'), y = b.scrollTop; $('panelTitle').textContent = this.view === 'do' ? `What should ${this.app.S.name || 'Pip'} do?` : 'Settings'; b.replaceChildren(...(this.view === 'do' ? this.doing() : this.settings())); b.scrollTop = y; }
+
+  doing() {
+    const { S, brain, choose, now } = this.app, b = blockAt(S.schedule, now());
+    return [
+      el('button', { className: 'primary', 'aria-pressed': S.auto, textContent: S.auto ? 'Following the day' : 'Follow the day again', onclick: () => { choose(null); this.close(); } }),
+      el('p', { textContent: S.auto ? `Right now: ${BLOCK_NAMES[b.act].toLowerCase()}. Next: ${BLOCK_NAMES[b.next.a].toLowerCase()} at ${this.nice(b.next.t)}. Pick something below to change the plan until you switch back.` : 'Doing what you picked, until you switch back.' }),
+      el('div', { className: 'chips' }, ...ORDER.map((id) => el('button', { textContent: brain.acts[id].label, 'aria-pressed': !S.auto && S.manual === id, onclick: () => { choose(id); this.close(); } }))),
+    ];
+  }
+
+  settings() {
+    const { S, change, wake, COLORS, sunTimes, now } = this.app, out = [], h2 = (t) => out.push(el('h2', { textContent: t })), p = (t) => out.push(el('p', { textContent: t }));
+    const redo = (k, v) => { change(k, v); this.draw(); this.refreshAuto(); };
+    const sw = (k, label, note) => out.push(el('label', { className: 'row' }, el('span', {}, label, note ? el('small', { textContent: note }) : null), el('input', { type: 'checkbox', className: 'sw', id: 'set-' + k, checked: S[k], role: 'switch', onchange: (e) => redo(k, e.target.checked) })));
+    const chips = (k, opts) => out.push(el('div', { className: 'chips' }, ...opts.map(([v, t]) => el('button', { textContent: t, 'aria-pressed': S[k] === v, onclick: () => redo(k, v) }))));
+    const dots = (k, opts) => out.push(el('div', { className: 'chips' }, ...opts.map(([v, c]) => { const b = el('button', { className: 'dot', 'aria-label': v, title: v, 'aria-pressed': S[k] === v, onclick: () => redo(k, v) }); b.style.setProperty('--c', c); return b; })));
+    const label = (t) => out.push(el('p', { textContent: t }));
+
+    h2('The day'); sw('auto', 'Automatic schedule', 'Follows the real time on this phone'); this.schedule(out);
+    h2('Clock'); chips('h24', [[false, '12-hour'], [true, '24-hour']]); sw('seconds', 'Show seconds');
+    h2('Day and night'); chips('sky', [['auto', 'Real time'], ['day', 'Always day'], ['golden', 'Golden hour'], ['night', 'Always night']]);
+    if (S.sky === 'auto') {
+      const a = sunTimes(); for (const [k, t] of [['rise', 'Sunrise'], ['set', 'Sunset']]) out.push(el('label', { className: 'row' }, el('span', {}, t, el('small', { textContent: S[k] ? 'Set by you' : 'Estimated from the season' })), el('input', { type: 'time', id: 'set-' + k, value: S[k] || hm(a[k]), onchange: (e) => redo(k, e.target.value) })));
+      if (S.rise || S.set) out.push(el('button', { className: 'plain', textContent: 'Use the estimate again', onclick: () => { change('rise', ''); redo('set', ''); } }));
+    }
+    sw('dim', 'Dim while asleep', 'A darker screen at night, once it has gone to bed');
+    h2('Sound'); sw('sound', 'Sound effects', 'Footsteps, typing, the coffee machine'); sw('music', 'Lo-fi radio', 'Or tap the little radio on the bookcase'); if (S.sound || S.music) p('If you hear nothing, check the silent switch, then tap the room once.');
+    h2('Character'); out.push(el('label', { className: 'row' }, el('span', {}, 'Name'), el('input', { type: 'text', id: 'set-name', value: S.name, maxLength: 14, autocomplete: 'off', onchange: (e) => redo('name', e.target.value.trim() || 'Pip') })));
+    label('Colour'); dots('color', Object.entries(COLORS)); label('On its head'); chips('hat', [['none', 'Nothing'], ['sprout', 'Sprout'], ['beanie', 'Beanie'], ['beret', 'Beret'], ['bow', 'Bow'], ['headphones', 'Headphones']]); sw('glasses', 'Glasses'); sw('scarf', 'Scarf');
+    h2('Rooms'); label('Walls'); dots('wall', Object.entries(WALLS).map(([k, v]) => [k, v[0]])); label('Rug'); dots('rug', Object.entries(RUGS).map(([k, v]) => [k, v[0]])); label('Blanket'); dots('blanket', Object.entries(BLANKETS).map(([k, v]) => [k, v[0]]));
+    sw('fairy', 'Fairy lights'); sw('plants', 'Plants'); sw('posters', 'Pictures and photos');
+    h2('Screen'); sw('motion', 'Full animation', 'Turn off for a calmer room and less battery use');
+    sw('wake', 'Keep the screen on', { on: 'Working: the screen is being held on', off: 'Off for now. Tap the room to switch it on', refused: 'The phone said no, often because of Low Power Mode', unsupported: 'This browser cannot do it' }[S.wake ? wake.state : 'off']);
+    p('What iPhone allows: Safari can hold the screen on from iOS 16.4, and the Home Screen app from iOS 18.4. It only works while this is open in front, and Low Power Mode can cancel it. If the screen still sleeps, set Auto-Lock to Never in Settings, Display & Brightness, while it charges.');
+    p('Apple does not let websites run inside StandBy itself, so leave this open and unlocked instead. If StandBy appears over it, turn StandBy off in Settings.');
+    void now; return out;
+  }
+  nice(t) { if (this.app.S.h24) return t; const [h, m] = t.split(':'); return `${+h % 12 || 12}:${m} ${+h < 12 ? 'am' : 'pm'}`; }
+  refreshAuto() { $('btnAuto').hidden = this.app.S.auto; }
+
+  schedule(out) {
+    const { S, change, now } = this.app, cur = blockAt(S.schedule, now()), put = (list) => { change('schedule', tidySchedule(list)); this.draw(); };
+    S.schedule.forEach((e, i) => {
+      const time = el('input', { type: 'time', value: e.t, 'aria-label': 'Start time', onchange: (ev) => { if (!ev.target.value) return this.draw(); if (S.schedule.some((x, n) => n !== i && x.t === ev.target.value)) { this.toast('Something already starts then'); return this.draw(); } put(S.schedule.map((x, n) => (n === i ? { ...x, t: ev.target.value } : x))); } });
+      const act = el('select', { 'aria-label': 'Activity', onchange: (ev) => put(S.schedule.map((x, n) => (n === i ? { ...x, a: ev.target.value } : x))) }, ...Object.entries(BLOCK_NAMES).map(([v, t]) => el('option', { value: v, textContent: t, selected: v === e.a })));
+      out.push(el('div', { className: 'slot' + (S.auto && cur.key === `${e.t}-${e.a}` ? ' now' : '') }, time, act, el('button', { innerHTML: X, 'aria-label': `Remove ${BLOCK_NAMES[e.a]} at ${e.t}`, disabled: S.schedule.length < 2, onclick: () => put(S.schedule.filter((_, n) => n !== i)) })));
+    });
+    out.push(el('button', { className: 'plain', textContent: 'Add a time', onclick: () => { let m = 15 * 60; const used = new Set(S.schedule.map((e) => e.t)); while (used.has(hm(m / 60))) m = (m + 30) % 1440; put([...S.schedule, { t: hm(m / 60), a: 'free' }]); } }), ' ', el('button', { className: 'plain', textContent: 'Reset the day', onclick: () => put(DEFAULT_SCHEDULE) }));
+  }
+}
