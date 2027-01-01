@@ -38,6 +38,23 @@ If the screen still sleeps, set **Settings > Display & Brightness > Auto-Lock > 
 - The list button picks an activity. **Follow the day** returns to the schedule.
 - The sliders button opens settings: schedule times, clock format, daylight, weather, sound and volumes, animation, Claw'd's name, colour and clothes, and the room's decorations.
 
+## The owner menu
+
+Somebody has to be in charge. **Press and hold the big clock for three seconds** (or type `owner` on a keyboard) and choose a PIN of 4 to 8 digits. Ordinary taps and swipes never open it, and nothing in the normal menus mentions it.
+
+![Banning a visitor](docs/owner-hammer.png)
+![The owner menu](docs/owner-menu.png)
+
+- **Character:** order it to sleep, wake, work or make coffee; teleport, freeze, or change its mood; reset or restore its routine.
+- **World:** the clock, day and night, the weather, and a lock for every light.
+- **Rooms:** put down nine kinds of object, change the decorations, or reset the apartment.
+- **Visitors:** imaginary guests drop in. Invite them, send them home, or use the golden ban hammer for five minutes, an hour, a day or for good. The ban list lets them back in.
+- **Powers:** golden announcements, golden cookies, bowing, parties, hearts, and your golden name tag.
+
+Orders end by themselves at the next part of the day, or after one day at most if you turn on **Override the schedule**. **RESET TO NORMAL** undoes every override at once and keeps your name, PIN, bans and objects.
+
+Owner settings are saved in this browser only. The PIN stops people who borrow your phone; it is not real security, because anyone who can open the browser's developer tools can get past it. If you forget it, clearing this site's data starts again, which also clears your other settings.
+
 ## For tinkering
 
 Plain HTML, CSS and JavaScript modules, with no build step or dependencies.
@@ -52,7 +69,7 @@ Then open `http://localhost:8080`. Add `?time=22:30` to start at another time, o
 npm test
 ```
 
-The tests live through whole days without a browser: every activity, every tap target, and no teleporting.
+The tests live through whole days without a browser: every activity, every tap target, and no teleporting. They also check the owner's PIN, bans, orders and saving.
 
 | File | What it does |
 | --- | --- |
@@ -61,6 +78,7 @@ The tests live through whole days without a browser: every activity, every tap t
 | `js/schedule.js`, `js/daylight.js`, `js/weather.js` | the day, the sun and the weather |
 | `js/art-*.js`, `js/props.js`, `js/city.js` | the rooms, objects and view |
 | `js/world.js` | lighting, camera and drawing |
+| `js/owner.js`, `js/owner-state.js`, `js/visitors.js` | the owner menu, what it overrides, and the guests |
 | `js/ui.js`, `js/store.js`, `js/audio.js` | settings, saving and sound |
 
 ## Credits

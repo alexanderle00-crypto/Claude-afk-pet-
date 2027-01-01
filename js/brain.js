@@ -59,8 +59,12 @@ export class Brain {
   /** Do something once because it was asked to, then drift back to the plan. */
   suggest(id, line) {
     if (this.manual && this.manual !== id) return this.setManual(id);
+    this.perform(function* () { yield* this.acts[id].run.call(this, true); }, line);
+  }
+  /** Do any small scene once, then carry on with whatever was going on. */
+  perform(scene, line) {
     this.reset(); const me = this;
-    this.run((function* () { if (line) me.say(line, true); yield* me.acts[id].run.call(me, true); if (me.manual) yield* me.forever(me.manual); if (me.block.act !== 'work') me.closeUp(); const B = me.blocks[me.block.act]; while (true) yield* B.loop.call(me); })());
+    this.run((function* () { if (line) me.say(line, true); yield* scene.call(me); if (me.manual) yield* me.forever(me.manual); if (me.block.act !== 'work') me.closeUp(); const B = me.blocks[me.block.act]; while (true) yield* B.loop.call(me); })());
   }
 
   update(dt) {
@@ -248,6 +252,7 @@ export class Brain {
       for (let i = 0; i < 14; i++) { this.W.emit('drop', x + dir * 66, 392, { vy: 6, vx: dir * 16, g: 150, life: 0.45 }); yield 0.22; } this.maybe(LINES.plants, 0.6); yield 1; this.C.held = null; this.play('idle');
     } },
     dance: { label: 'Dance', status: 'dancing', *run() { this.do('dancing'); yield* this.leave(); yield* this.walk(this.C.x < BW - 13 ? 740 : KX + 590); this.play('dance'); for (let i = 0; i < 12; i++) { const h = this.C.head(); if (i % 2) this.W.emit('note', h.x + rand(-50, 50), h.y, { vy: -20, sway: 20, life: 1.8 }); yield 0.75; } yield* this.anim('pose', 1.3); } },
+    awake: { label: 'Stay up', status: 'up and about', *run() { if (this.C.at === 'bed') yield* this.rise(false); yield* this.choose({ window: 2, wander: 2, stretch: 1, nothing: 1, read: 1, sofa: 1 }); } },
     stretch: { label: 'Stretch', status: 'stretching', *run() { this.do('stretching'); yield* this.leave(); yield* this.anim('stretch', 2.8); this.play('idle'); yield 0.6; yield* this.anim('stretch', 2.8); this.play('idle'); yield 1.4; } },
     nothing: { label: 'Do nothing', status: 'doing absolutely nothing', *run() { this.do('doing absolutely nothing'); yield* this.leave(); this.C.face = 0; this.play('idle'); yield rand(6, 10); this.C.face = pick([-0.5, 0, 0.5]); this.maybe(LINES.nothing, 0.35); yield rand(4, 9); } },
     wander: { label: 'Wander about', status: 'wandering about', *run() { this.do('wandering about'); yield* this.leave(); const h = this.C.x < BW - 13; for (let i = 0; i < 2; i++) { yield* this.walk(h ? rand(420, 1000) : KX + rand(140, 940), LANE, 0.8); this.C.face = 0; yield rand(1.5, 4); } } },
@@ -350,6 +355,17 @@ export class Brain {
     if (this.asleep) return;
     this.glance(x); if (z.say) this.say(typeof z.say === 'function' ? z.say(this.io.now()) : z.say, this.t - this.lastSay > 4);
   }
+  /** Appear somewhere else, rather confused about it. */
+  blink(id, settled) {
+    this.react = null; this.reset(); this.place(id); this.busy = SPOTS[id].room ? 'living' : 'bedroom'; const rest = SPOTS[id].sit ? 'sit' : 'idle'; this.play(rest);
+    this.perform(function* () { this.do('wondering how it got here'); this.replay('startled'); yield 0.9; this.say(['huh?', 'wait. what', 'i was over there'], true); this.play('dizzy'); yield 1.6; this.play(rest); yield 4; settled?.(); });
+  }
+  /** Little scenes only the owner can start. */
+  owners = {
+    *cookie() { this.do('eating a golden cookie'); yield* this.leave(); this.C.face = 0; this.C.held = 'cookie'; this.play('eat'); for (let i = 0; i < 6; i++) { const h = this.C.head(); this.W.emit('spark', h.x + rand(-45, 45), h.y + rand(0, 40), { vy: -18, life: 1.2, size: 1.3, color: '#ffd34d' }); if (!(i % 2)) this.sfx('crunch'); yield 0.7; } this.C.held = null; this.play('petted'); this.sfx('happy'); const h = this.C.head(); for (let i = 0; i < 7; i++) this.W.emit('heart', h.x + rand(-40, 40), h.y + rand(-4, 12), { vy: -30, sway: 16, life: 1.9 }); yield 2.4; },
+    *bow() { this.do('bowing to the boss'); yield* this.leave(); this.C.face = 0; for (let i = 0; i < 2; i++) { this.play('bow'); yield 1.5; this.play('idle'); yield 0.5; } this.sfx('happy'); yield* this.anim('pose', 1.6); },
+    *party() { this.do('having a party'); yield* this.leave(); this.C.face = 0; this.play('dance'); for (let i = 0; i < 16; i++) { const h = this.C.head(); this.W.emit(i % 2 ? 'note' : 'spark', h.x + rand(-70, 70), h.y, { vy: -24, sway: 20, life: 1.8, size: 1.3 }); yield 0.9; } yield* this.anim('pose', 1.3); },
+  };
   /** Thunder, near 0..1. A big one makes it jump, unless it is asleep or already up to something. */
   thunder(near) { if (near < 0.72 || this.asleep || this.C.moving || this.C.hop || this.C.anim === 'type' && chance(0.4)) return; if (this.overlay('startled', 0.9)) { this.sfx('eep'); this.say(LINES.storm, this.t - this.lastSay > 12); } }
   /** The first drops of a shower. */

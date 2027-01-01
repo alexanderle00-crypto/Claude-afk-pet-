@@ -238,6 +238,8 @@ const FX = {
   sweep: (T, N) => N(0.36, { f: 2800, to: 1500, q: 0.7, vol: 0.1, attack: 0.12 }), page: (T, N) => { N(0.26, { f: 2200, to: 4600, q: 0.7, vol: 0.1, attack: 0.1 }); N(0.06, { f: 1500, vol: 0.06, at: 0.27 }); },
   brush: (T, N) => { for (let i = 0; i < 22; i++) N(0.11, { f: i % 2 ? 2900 : 3800, q: 1.4, vol: 0.045, at: i * 0.27, attack: 0.03 }); },
   sneeze: (T, N, V) => { V(360, 620, 0.3, { vol: 0.07, at: -0 }); N(0.26, { f: 1900, to: 700, q: 0.6, vol: 0.28, at: 0.34 }); V(720, 300, 0.2, { vol: 0.13, at: 0.34, vowel: 1400 }); },
+  fanfare: (T) => { [523, 523, 523, 698].forEach((f, i) => T(f, i === 3 ? 0.5 : 0.1, { vol: 0.09, at: i * 0.13, type: 'triangle' })); [880, 1046].forEach((f) => T(f, 0.6, { vol: 0.05, at: 0.62, type: 'triangle' })); },
+  bonk: (T, N) => { T(190, 0.5, { vol: 0.34, to: 62 }); N(0.2, { f: 700, q: 0.5, vol: 0.34, attack: 0.001 }); [1244, 1661, 2490].forEach((f) => T(f, 0.9, { vol: 0.05, at: 0.02 })); },
   whoosh: (T, N) => N(0.8, { f: 700, to: 2200, vol: 0.1, attack: 0.3 }), dizzy: (T) => { for (let i = 0; i < 5; i++) T(600 - i * 70, 0.16, { vol: 0.06, at: i * 0.14, to: 520 - i * 70 }); },
 };
 export const FX_NAMES = Object.keys(FX);

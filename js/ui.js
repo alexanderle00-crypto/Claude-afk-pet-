@@ -5,7 +5,7 @@ import { WEATHER } from './weather.js';
 import { WALLS, RUGS, BLANKETS } from './layout.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
-const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); for (const k in props) if (k.includes('-') || k === 'role') n.setAttribute(k, props[k]); n.append(...kids.filter((x) => x != null)); return n; };
+export const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); for (const k in props) if (k.includes('-') || k === 'role') n.setAttribute(k, props[k]); n.append(...kids.filter((x) => x != null)); return n; };
 const X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const ORDER = ['sleep', 'coffee', 'breakfast', 'ready', 'work', 'lunch', 'cook', 'drink', 'tv', 'read', 'sofa', 'window', 'bedsit', 'snack', 'clean', 'wash', 'plants', 'stretch', 'dance', 'wander', 'nothing', 'odd'];
 const pad = (n) => String(n).padStart(2, '0'), hm = (h) => { const m = Math.round(h * 60); return `${pad((m / 60) | 0)}:${pad(m % 60)}`; };
@@ -29,7 +29,7 @@ export class UI {
   toast(text, ms = 2600) { const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => t.classList.remove('on'), ms); }
   open(view) { this.view = view; $('toast').classList.remove('on'); this.draw(); root.classList.add('open'); $('panel').inert = false; $('panelBody').scrollTop = 0; $('btnClose').focus({ preventScroll: true }); this.wake(); }
   close() { if (!root.classList.contains('open')) return; root.classList.remove('open'); $('panel').inert = true; this.view = null; document.activeElement?.blur(); this.wake(1500); }
-  refresh() { const { S } = this.app; $('btnMusic').setAttribute('aria-pressed', S.music && !S.muted); $('btnMute').setAttribute('aria-pressed', S.muted); $('btnAuto').hidden = this.app.S.auto; if (this.view) this.draw(); }
+  refresh() { const { S } = this.app; $('btnMusic').setAttribute('aria-pressed', S.music && !S.muted); $('btnMute').setAttribute('aria-pressed', S.muted); $('btnAuto').hidden = this.app.S.auto && !this.app.bossy(); if (this.view) this.draw(); }
   draw() { const b = $('panelBody'), y = b.scrollTop; $('panelTitle').textContent = this.view === 'do' ? `What should ${this.app.S.name || "Claw'd"} do?` : 'Settings'; b.replaceChildren(...(this.view === 'do' ? this.doing() : this.settings())); b.scrollTop = y; }
 
   doing() {
@@ -81,7 +81,6 @@ export class UI {
     void now; return out;
   }
   nice(t) { if (this.app.S.h24) return t; const [h, m] = t.split(':'); return `${+h % 12 || 12}:${m} ${+h < 12 ? 'am' : 'pm'}`; }
-  refreshAuto() { $('btnAuto').hidden = this.app.S.auto; }
 
   schedule(out) {
     const { S, change, now } = this.app, cur = blockAt(S.schedule, now()), put = (list) => { change('schedule', tidySchedule(list)); this.draw(); };

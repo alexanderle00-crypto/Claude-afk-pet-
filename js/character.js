@@ -10,7 +10,7 @@ const BW = 84, BH = 58, EYE = '#2a1613';
 export const REST = {
   turn: 0, back: 0, rot: 0, sx: 1, sy: 1, sit: 0, lift: 0, ox: 0, oy: 0, walk: 0,
   aL: -0.12, aR: -0.12, eL: 0, eR: 0, fL: 0, fR: 0,
-  open: 1, happy: 0, tuck: 0, lids: 0, lookX: 0, lookY: 0, smile: 0, mouth: 0, blush: 0.25, cross: 0,
+  open: 1, happy: 0, tuck: 0, lids: 0, lookX: 0, lookY: 0, smile: 0, mouth: 0, blush: 0.25, cross: 0, brow: 0,
 };
 const FAST = { open: 34, mouth: 18, aL: 20, aR: 20, lift: 40, oy: 26, sy: 24, sx: 24, back: 9, turn: 9, walk: 14, sit: 16 };
 
@@ -61,6 +61,16 @@ export const ANIMS = {
   nod: (t) => ({ open: clamp(0.5 - (t % 4) * 0.2), lids: 0.6, turn: 0.6, rot: 0.03 + ((t % 4) / 4) ** 2 * 0.17, aL: -0.4, aR: -0.4 }),
   pose: (t) => ({ aL: 0.95, aR: -0.35, fR: 0, eL: 7, turn: 0.3, happy: 1, smile: 1, rot: -0.08 }),
   sip: () => ({}),
+  bow: (t) => { const u = step(0, 0.5, t) * (1 - step(1.1, 1.5, t)); return { rot: 0.34 * u, sy: 1 - 0.1 * u, oy: 3 * u, open: 1 - 0.9 * u, aL: -0.3, aR: 0.1, fR: 1, smile: 0.8 }; },
+};
+
+/** A mood colours whatever it is doing; it never changes what it is doing. */
+const FEELS = {
+  happy: (q) => { q.smile = Math.max(q.smile, 0.9); q.blush = Math.max(q.blush, 0.7); },
+  excited: (q, t) => { q.smile = 1; q.blush = Math.max(q.blush, 0.8); q.open *= 1.12; q.oy -= Math.abs(Math.sin(t * 6)) * 3.4; },
+  sleepy: (q) => { q.lids = Math.max(q.lids, 0.55); q.lookY = Math.max(q.lookY, 0.4); },
+  grumpy: (q) => { q.brow = 1; q.lids = Math.max(q.lids, 0.22); q.blush = 0; q.smile = 0; },
+  gloomy: (q) => { q.brow = -1; q.lids = Math.max(q.lids, 0.2); q.lookY = Math.max(q.lookY, 0.6); q.blush = 0; q.smile = 0; q.sy *= 0.97; },
 };
 
 export class Character {
@@ -75,6 +85,7 @@ export class Character {
   update(dt, now) {
     const q = { ...REST, turn: this.face, sit: this.sit, ...(ANIMS[this.anim] || ANIMS.idle)(now - this.t0) };
     if (this.anim === 'walk') q.turn = this.face;
+    if (this.feel && q.open > 0.2 && !q.cross) FEELS[this.feel]?.(q, now);
     // eyes wander, and blink, on their own clock
     this.gaze.next -= dt;
     if (this.gaze.next < 0) { const c = Math.random(); this.gaze = { x: c < 0.45 ? 0 : (Math.random() * 2 - 1) * 0.95, y: c < 0.45 ? 0 : (Math.random() - 0.5) * 0.9, next: 0.9 + Math.random() * 3.2 }; }
@@ -185,6 +196,7 @@ export class Character {
       if (p.cross > 0.5) { strokeLine(g, [[x - 4, y - 4], [x + 4, y + 4]], EYE, 2.6); strokeLine(g, [[x + 4, y - 4], [x - 4, y + 4]], EYE, 2.6); continue; }
       if (p.happy > 0.5) { curve(g, `M${x - 5} ${y + 3} Q${x} ${y - 6} ${x + 5} ${y + 3}`, EYE, 3); continue; }
       const open = clamp(p.open, 0, 1.35);
+      if (Math.abs(p.brow) > 0.1) strokeLine(g, [[x - s * 6, y - 9 + p.brow * 2.6], [x + s * 6, y - 9 - p.brow * 2.6]], EYE, 2.6);
       if (open < 0.16) { curve(g, `M${x - 5} ${y + 0.6} Q${x} ${y + 4.6} ${x + 5} ${y + 0.6}`, EYE, 2.6); continue; }
       const w = 8.8 * near, h = 12.4 * open;
       const e = rr(x - w / 2, y - h / 2, w, h, Math.min(3.6, h / 2));

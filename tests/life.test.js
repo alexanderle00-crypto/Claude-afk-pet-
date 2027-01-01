@@ -89,3 +89,15 @@ test('each sound keeps its own volume', () => {
   const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) };
   let s = load(); assert.ok(LEVEL_KEYS.length === 11 && LEVEL_KEYS.every((k) => s[k] === 0.7)); LEVEL_KEYS.forEach((k, i) => { s[k] = i / 10; }); save(s); s = load(); LEVEL_KEYS.forEach((k, i) => assert.equal(s[k], i / 10));
 });
+const L0 = life(10);
+test("the owner's orders, scenes and teleports all hand back to the normal day", () => {
+  for (const [h, m] of [[2, 0], [10, 0], [12, 10], [20, 0]]) {
+    for (const id of ['sleep', 'awake', 'work']) { const L = life(h, m); L.B.setManual(id); L.run(120); assert.equal(L.B.asleep, id === 'sleep', `${id} at ${h}`); L.B.setManual(null); L.run(240); assert.equal(L.B.manual, null); assert.equal(L.B.asleep, h === 2, `back to the routine at ${h} after ${id}`); }
+    for (const k in L0.B.owners) { const L = life(h, m); L.B.perform(L.B.owners[k], 'yes'); L.run(90); assert.equal(L.C.held === 'cookie', false); }
+    for (const id of ['rug', 'bedSit', 'stool', 'living', 'sofa']) { const L = life(h, m); L.B.blink(id); assert.equal(L.C.x < BW ? 0 : 1, SPOTS[id].room, id); L.run(200); if (h === 2) assert.ok(L.B.asleep, 'goes back to bed after ' + id); }
+  }
+});
+test('the offline copy includes every file the page loads', async () => {
+  const { readFile, readdir } = await import('node:fs/promises'), sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const f of await readdir(new URL('../js', import.meta.url))) assert.ok(sw.includes(`'${f.replace('.js', '')}'`) || sw.includes(f), f); for (const f of await readdir(new URL('../css', import.meta.url))) assert.ok(sw.includes(f), f);
+});

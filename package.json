@@ -2,5 +2,5 @@
   "name": "tiny-life",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test "tests/*.test.js"", "start": "python3 -m http.server 8080" }
+  "scripts": { "test": "node --test tests/*.test.js", "start": "python3 -m http.server 8080" }
 }

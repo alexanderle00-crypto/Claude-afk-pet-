@@ -155,7 +155,7 @@ export class World {
   /* ---------- per-frame state ---------- */
   update(dt, now, C) {
     const st = this.s; let ch = false;
-    for (const id in this.lamps) { const L = this.lamps[id], to = L.override ?? L.on; if (Math.abs(to - L.v) > 0.002) { L.v += (to - L.v) * (1 - Math.exp(-4.2 * dt)); if (Math.abs(to - L.v) < 0.004) L.v = to; ch = true; } }
+    for (const id in this.lamps) { const L = this.lamps[id], to = L.lock ?? L.override ?? L.on; if (Math.abs(to - L.v) > 0.002) { L.v += (to - L.v) * (1 - Math.exp(-4.2 * dt)); if (Math.abs(to - L.v) < 0.004) L.v = to; ch = true; } }
     for (const k of ['laptop', 'tv', 'fridge', 'blanket']) { const to = st[k + 'T']; if (Math.abs(to - st[k]) > 0.002) { st[k] += (to - st[k]) * (1 - Math.exp(-(k === 'blanket' ? 2.6 : 6) * dt)); if (Math.abs(to - st[k]) < 0.004) st[k] = to; if (k !== 'blanket') ch = true; } }
     if (!!st.pan !== this.hadPan) { this.hadPan = !!st.pan; ch = true; }
     if (ch) this.dirty = [true, true];
@@ -175,7 +175,7 @@ export class World {
     for (const p of this.parts) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx += Math.sin(p.age * 3 + p.seed) * dt * (p.sway || 0); if (p.g) p.vy += p.g * dt; }
     this.parts = this.parts.filter((p) => p.age < p.life);
   }
-  emit(kind, x, y, o = {}) { if (this.parts.length < 90) this.parts.push({ kind, x, y, vx: 0, vy: -14, age: 0, life: 2, size: 1, seed: rand(9), ...o }); }
+  emit(kind, x, y, o = {}) { if (this.parts.length < 130) this.parts.push({ kind, x, y, vx: 0, vy: -14, age: 0, life: 2, size: 1, seed: rand(9), ...o }); }
 
   /** Draw something live, with the room's light falling on it. */
   litDraw(x, y, w, h, fn, lift = 0) {
@@ -231,10 +231,13 @@ export class World {
     // Turned to his screen, the backrest is between us and him; when he swivels round it is behind.
     const seated = vis.includes(0) && C.sit > 0.5 && Math.abs(C.x - 232) < 50 && C.y < 430, over = seated && C.p.back > 0.5;
     if (vis.includes(0) && !over) this.chair.draw(c);
-    this.actor(C, t);
+    this.hooks?.behind(t, C);
+    this.actor(C, this.petT ?? t);
+    this.hooks?.before(t, C);
     if (over) this.chair.draw(c);
     if (vis.length > 1 || cam.x + this.viewW > 1092) { this.lintel.draw(c); if (this.top > 0) { c.save(); c.beginPath(); c.rect(1100, -this.top / this.scale - 2, 26, this.top / this.scale + 4); c.clip(); this.lintel.extend(c, this.top / this.scale); c.restore(); } }
     if (vis.includes(1)) this.table.draw(c);
+    this.hooks?.over(t, C);
     this.air(vis, t, C);
     if (this.wx.flash > 0.01) { c.globalCompositeOperation = 'lighter'; for (const r of vis) { const w = WINDOWS[r]; this.glow(w.x + w.w / 2, w.y + w.h / 2 + 60, 620, '#b9c6f5', this.wx.flash * (0.16 + sky.dark * 0.3)); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
   }
