@@ -167,16 +167,17 @@ export class World {
 
     /* camera: settle on the room, lean towards the resident, follow through doors */
     const cam = this.cam, vw = this.viewW, room = C.x < BW - 13 ? 0 : 1, R = ROOMS[room];
-    const n = smooth(this.night); // at night the camera keeps the resident in the middle
+    const n = smooth(this.night); // at night the camera stays in his room, with him as near the middle as the walls allow
     let to;
     if (vw > R.w * 0.86) to = R.x + (R.w - vw) / 2 + (C.x - R.x - R.w / 2) * 0.09;
     else to = C.x - vw / 2 + C.p.turn * vw * 0.07;
     if (n < 0.5 && (now < cam.panUntil || cam.dragging)) to = cam.panTo; else cam.pan = 0;
-    to = lerp(to, C.x - vw / 2, n); to = clamp(to, 0, Math.max(0, W - vw)); if (vw > W) to = (W - vw) / 2;
+    to = lerp(to, vw > R.w ? R.x + (R.w - vw) / 2 : clamp(C.x - vw / 2, R.x, R.x + R.w - vw), n); to = clamp(to, 0, Math.max(0, W - vw)); if (vw > W) to = (W - vw) / 2;
     if (!cam.ready) { cam.x = to; cam.v = 0; cam.ready = true; }
-    const kf = cam.dragging ? 160 : lerp(5.2, 70, n), damp = 2 * Math.sqrt(kf); cam.v += ((to - cam.x) * kf - cam.v * damp) * Math.min(dt, 0.04); cam.x += cam.v * Math.min(dt, 0.04); cam.room = room;
+    const kf = cam.dragging ? 160 : lerp(5.2, lerp(70, 24, clamp(Math.abs(to - cam.x) / 300)), n), damp = 2 * Math.sqrt(kf); cam.v += ((to - cam.x) * kf - cam.v * damp) * Math.min(dt, 0.04); cam.x += cam.v * Math.min(dt, 0.04); cam.room = room;
     if (cam.x < 0 || cam.x > W - vw) cam.x = clamp(cam.x, 0, Math.max(0, W - vw));
     this.view.x = cam.x;
+    this.veil = [0, 1].map((i) => lerp(this.veil?.[i] ?? 0, i === room ? 0 : n, 1 - Math.exp(-6 * dt)));
 
     for (const p of this.parts) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx += Math.sin(p.age * 3 + p.seed) * dt * (p.sway || 0); if (p.g) p.vy += p.g * dt; }
     this.parts = this.parts.filter((p) => p.age < p.life);
@@ -245,6 +246,7 @@ export class World {
     if (vis.length > 1 || V.x + V.w > 1092) { this.lintel.draw(c); if (V.top > 0) { c.save(); c.beginPath(); c.rect(1100, -V.top / V.s - 2, 26, V.top / V.s + 4); c.clip(); this.lintel.extend(c, V.top / V.s); c.restore(); } }
     if (vis.includes(1)) this.table.draw(c);
     this.air(vis, t, C);
+    if (V.w > ROOMS[cam.room].w) for (const i of vis) if (this.veil[i] > 0.01) { c.globalAlpha = this.veil[i]; c.fillStyle = '#0b0708'; c.fillRect(i ? KX : V.x - 2, -V.top / V.s - 2, i ? V.x + V.w - KX + 2 : BW - V.x + 2, this.cv.height / S + 4); c.globalAlpha = 1; } // a very wide screen would show next door
     if (this.night > 0.01) { c.globalCompositeOperation = 'multiply'; c.fillStyle = css(mix('#ffffff', '#ff4a30', this.night)); c.setTransform(1, 0, 0, 1, 0, 0); c.fillRect(0, 0, this.cv.width, this.cv.height); c.globalCompositeOperation = 'source-over'; } // red light is easiest on sleepy eyes
     if (this.wx.flash > 0.01) { c.globalCompositeOperation = 'lighter'; for (const r of vis) { const w = WINDOWS[r]; this.glow(w.x + w.w / 2, w.y + w.h / 2 + 60, 620, '#b9c6f5', this.wx.flash * (0.16 + sky.dark * 0.3)); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
   }
