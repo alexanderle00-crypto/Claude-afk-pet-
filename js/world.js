@@ -1,4 +1,5 @@
 // The apartment as a place: painted layers, light, camera, and everything that glows.
+import { Pets } from './pets.js';
 import { canvas, clamp, lerp, css, mix, rgb, rad, poly, oval, rr, path, rand, curve, shadow, smooth, step, TAU } from './util.js';
 import { H, F, W, BW, KX, ROOMS, WINDOWS, LAMPS, BLANKETS, fairyBulbs } from './layout.js';
 import { paintBedroom, paintBlanket, paintLintel, paintChairBack, curtain } from './art-bedroom.js';
@@ -48,6 +49,7 @@ export class World {
   constructor(cv) {
     this.cv = cv; this.c = cv.getContext('2d', { alpha: false });
     this.lm = canvas(W / LM, H / LM); this.l = this.lm.getContext('2d', { willReadFrequently: true });
+    this.pets = new Pets((...a) => this.emit(...a));
     this.cam = { x: 0, pan: 0, panUntil: 0, room: 0, ready: false };
     this.lamps = Object.fromEntries(Object.keys(LAMPS).map((k) => [k, { v: 0, on: 0, override: null }]));
     this.s = { // props and their eased values
@@ -161,6 +163,8 @@ export class World {
     if (ch) this.dirty = [true, true];
     if (now - (this.tinted || 0) > (this.wx.moving ? 1.4 : 12) || !this.tinted) { this.tinted = now || 0.001; this.city.tint(this.sky); this.dirty = [true, true]; }
 
+    this.pets.update(dt, C, C.anim === 'sleep' || C.anim === 'dreaming' || (this.night > 0.5 && C.at === 'bed'), !this.motion);
+
     /* camera: settle on the room, lean towards the resident, follow through doors */
     const cam = this.cam, vw = this.viewW, room = C.x < BW - 13 ? 0 : 1, R = ROOMS[room];
     const n = smooth(this.night); // at night the camera keeps the resident in the middle
@@ -233,8 +237,11 @@ export class World {
     // Turned to his screen, the backrest is between us and him; when he swivels round it is behind.
     const seated = vis.includes(0) && C.sit > 0.5 && Math.abs(C.x - 232) < 50 && C.y < 430, over = seated && C.p.back > 0.5;
     if (vis.includes(0) && !over) this.chair.draw(c);
+    const line = C.hang ? C.ground : C.y, up = C.y < 400 && !C.hang, back = (p) => (p.y < 400 ? !(up && C.at === 'bed') : !up && p.y < line), zoo = [...this.pets.list].sort((a, b) => a.y - b.y);
+    for (const p of zoo) if (back(p)) this.animal(p, t);
     this.actor(C, t);
     if (over) this.chair.draw(c);
+    for (const p of zoo) if (!back(p)) this.animal(p, t);
     if (vis.length > 1 || V.x + V.w > 1092) { this.lintel.draw(c); if (V.top > 0) { c.save(); c.beginPath(); c.rect(1100, -V.top / V.s - 2, 26, V.top / V.s + 4); c.clip(); this.lintel.extend(c, V.top / V.s); c.restore(); } }
     if (vis.includes(1)) this.table.draw(c);
     this.air(vis, t, C);
@@ -282,6 +289,8 @@ export class World {
     }, 0.06 + 0.1 * this.sky.dark);
     if (inBed) { const [a, b] = BLANKETS[this.look.blanket]; this.litDraw(734, 276, 268, 106, (g) => paintBlanket(g, a, b, st.blanket, Math.sin((t - C.t0) * 1.15))); }
   }
+
+  animal(p, t) { const s = p.k.size, v = this.view; if (p.x < v.x - 60 || p.x > v.x + v.w + 60) return; const y = p.y - p.lift - 74 * s, h = Math.min(H, p.y + 8) - y; this.litDraw(p.x - 62 * s, y, 124 * s, h, (g) => this.pets.draw(g, p, t), 0.06 + 0.1 * this.sky.dark); }
 
   /** Dust in the sunbeam, steam, hearts, snores: everything in the air. */
   air(vis, t, C) {

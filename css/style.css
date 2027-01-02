@@ -86,3 +86,4 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 .sleeping:not(.tall) #tools { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; left: auto; }
 .sleeping #dim { background: radial-gradient(ellipse 62% 78% at 50% 64%, rgba(0, 0, 0, .45), rgba(0, 0, 0, .72) 55%, #000); } .sleeping.tall #dim { background: radial-gradient(ellipse 95% 42% at 50% 78%, rgba(0, 0, 0, .45), rgba(0, 0, 0, .72) 55%, #000); }
 .sleeping #tools .auto { background: #4a1a12; color: #ff8a70; }
+.count { display: flex; align-items: center; gap: 6px; } .count span { flex: 1; } .count output { min-width: 28px; text-align: center; font-weight: 700; } .count button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #40302a; color: #fbe9cb; font: 700 22px/1 inherit; font-size: 22px; cursor: pointer; } .count button:disabled { opacity: .35; }

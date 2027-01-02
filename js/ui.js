@@ -1,5 +1,6 @@
 // The two drawers: "what should it do" and settings.
 import { OUTFITS } from './outfits.js';
+import { PETS, MAX_EACH, MAX_PETS, countPets } from './pets.js';
 import { BLOCK_NAMES, DEFAULT_SCHEDULE, tidySchedule, blockAt } from './schedule.js';
 import { TAPE_NAMES, LEVELS, LEVEL_KEYS, LEVEL_DEFAULT } from './audio.js';
 import { WEATHER } from './weather.js';
@@ -8,7 +9,7 @@ import { WALLS, RUGS, BLANKETS } from './layout.js';
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); for (const k in props) if (k.includes('-') || k === 'role') n.setAttribute(k, props[k]); n.append(...kids.filter((x) => x != null)); return n; };
 const X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-const ORDER = ['sleep', 'coffee', 'breakfast', 'ready', 'work', 'lunch', 'cook', 'drink', 'tv', 'read', 'sofa', 'window', 'bedsit', 'snack', 'clean', 'wash', 'plants', 'stretch', 'dance', 'wander', 'nothing', 'odd'];
+const ORDER = ['sleep', 'coffee', 'breakfast', 'ready', 'work', 'lunch', 'cook', 'drink', 'tv', 'read', 'sofa', 'window', 'bedsit', 'snack', 'clean', 'wash', 'plants', 'stretch', 'dance', 'wander', 'cuddle', 'nothing', 'odd'];
 const pad = (n) => String(n).padStart(2, '0'), hm = (h) => { const m = Math.round(h * 60); return `${pad((m / 60) | 0)}:${pad(m % 60)}`; };
 
 export class UI {
@@ -39,7 +40,7 @@ export class UI {
     return [
       el('button', { className: 'primary', 'aria-pressed': S.auto, textContent: S.auto ? 'Following the day' : 'Follow the day again', onclick: () => { choose(null); this.close(); } }),
       el('p', { textContent: S.auto ? `Right now: ${BLOCK_NAMES[b.act].toLowerCase()}. Next: ${BLOCK_NAMES[b.next.a].toLowerCase()} at ${this.nice(b.next.t)}. Pick something below to change the plan until you switch back.` : 'Doing what you picked, until you switch back.' }),
-      el('div', { className: 'chips' }, ...ORDER.map((id) => el('button', { textContent: brain.acts[id].label, 'aria-pressed': !S.auto && S.manual === id, onclick: () => { choose(id); this.close(); } }))),
+      el('div', { className: 'chips' }, ...ORDER.filter((id) => id !== 'cuddle' || countPets(S.pets)).map((id) => el('button', { textContent: brain.acts[id].label, 'aria-pressed': !S.auto && S.manual === id, onclick: () => { choose(id); this.close(); } }))),
     ];
   }
 
@@ -47,7 +48,7 @@ export class UI {
     const { S, change, wake, COLORS, sunTimes, now } = this.app, out = [], h2 = (t) => out.push(el('h2', { textContent: t })), p = (t) => out.push(el('p', { textContent: t }));
     const redo = (k, v) => { change(k, v); this.refresh(); };
     const sw = (k, label, note) => out.push(el('label', { className: 'row' }, el('span', {}, label, note ? el('small', { textContent: note }) : null), el('input', { type: 'checkbox', className: 'sw', id: 'set-' + k, checked: S[k], role: 'switch', onchange: (e) => redo(k, e.target.checked) })));
-    const chips = (k, opts) => out.push(el('div', { className: 'chips' }, ...opts.map(([v, t]) => el('button', { textContent: t, 'aria-pressed': S[k] === v, onclick: () => redo(k, v) }))));
+    const chips = (k, opts) => out.push(el('div', { className: 'chips' }, ...opts.map(([v, t]) => el('button', { textContent: t, 'aria-pressed': S[k] === v && !(k === 'outfit' && S.autoWear), onclick: () => redo(k, v) }))));
     const dots = (k, opts) => out.push(el('div', { className: 'chips' }, ...opts.map(([v, c]) => { const b = el('button', { className: 'dot', 'aria-label': v, title: v, 'aria-pressed': S[k] === v, onclick: () => redo(k, v) }); b.style.setProperty('--c', c); return b; })));
     const slide = (k, name) => {
       const i = el('input', { type: 'range', min: 0, max: 100, step: 1, id: 'set-' + k, 'aria-label': name + ' volume' }), n = el('output'), show = () => { i.style.setProperty('--v', i.value + '%'); n.textContent = +i.value ? i.value : 'Off'; };
@@ -74,8 +75,13 @@ export class UI {
     }
     sw('dim', 'Dim while asleep', 'A darker screen at night, once it has gone to bed');
     h2('Weather outside'); chips('weather', Object.entries(WEATHER)); if (S.weather === 'auto') p('Invented from the date, not your real weather, so it needs no location. A new spell can start every three hours.');
+    h2('Pets'); const n = countPets(S.pets); p(n ? `${n} living here. Up to ${MAX_PETS} fit. Tap one to say hello.` : 'None yet. Add as many as you like, or none at all.');
+    for (const [k, a] of Object.entries(PETS)) {
+      const have = S.pets[k] || 0, put = (v) => redo('pets', { ...S.pets, [k]: v }), step = (t, d, off) => el('button', { textContent: t, 'aria-label': `${d > 0 ? 'Add a' : 'Remove a'} ${a.label.toLowerCase()}`, disabled: off, onclick: () => put(have + d) });
+      out.push(el('div', { className: 'row count' }, el('span', {}, a.label), step('\u2212', -1, !have), el('output', { textContent: have, 'aria-label': `${a.label}: ${have}` }), step('+', 1, have >= MAX_EACH || n >= MAX_PETS)));
+    }
     h2('Character'); out.push(el('label', { className: 'row' }, el('span', {}, 'Name'), el('input', { type: 'text', id: 'set-name', value: S.name, maxLength: 14, autocomplete: 'off', onchange: (e) => redo('name', e.target.value.trim() || "Claw'd") })));
-    label('Colour'); dots('color', Object.entries(COLORS)); const wear = (fun) => Object.entries(OUTFITS).filter(([, o]) => !!o.dressUp === fun).map(([k, o]) => [k, o.label]); label('Outfit'); chips('outfit', [['none', 'Nothing'], ...wear(false)]); label('Dressing up'); chips('outfit', wear(true)); sw('bedWear', 'Pyjamas in bed', 'Changes for bed by itself, then back again in the morning'); label('On its head'); chips('hat', [['none', 'Nothing'], ['sprout', 'Sprout'], ['beanie', 'Beanie'], ['beret', 'Beret'], ['bow', 'Bow'], ['headphones', 'Headphones']]); sw('glasses', 'Glasses'); sw('scarf', 'Scarf');
+    label('Colour'); dots('color', Object.entries(COLORS)); const wear = (fun) => Object.entries(OUTFITS).filter(([, o]) => !!o.dressUp === fun).map(([k, o]) => [k, o.label]); label('Outfit'); chips('outfit', [['none', 'Nothing'], ...wear(false)]); label('Dressing up'); chips('outfit', wear(true)); sw('autoWear', 'Change outfits by itself', 'Raincoat for rain, apron for cooking, a suit on Mondays. Picking an outfit turns this off'); sw('bedWear', 'Pyjamas in bed', 'Changes for bed by itself, then back again in the morning'); sw('bedHat', 'Nightcap in bed', 'The stripy sleeping hat'); sw('hoodUp', 'Hood up in bed', 'For sleeping in a hoodie. Turns pyjamas off'); label('On its head'); chips('hat', [['none', 'Nothing'], ['sprout', 'Sprout'], ['beanie', 'Beanie'], ['beret', 'Beret'], ['bow', 'Bow'], ['headphones', 'Headphones']]); sw('glasses', 'Glasses'); sw('scarf', 'Scarf');
     h2('Rooms'); label('Walls'); dots('wall', Object.entries(WALLS).map(([k, v]) => [k, v[0]])); label('Rug'); dots('rug', Object.entries(RUGS).map(([k, v]) => [k, v[0]])); label('Blanket'); dots('blanket', Object.entries(BLANKETS).map(([k, v]) => [k, v[0]]));
     sw('fairy', 'Fairy lights'); sw('plants', 'Plants'); sw('posters', 'Pictures and photos');
     h2('Screen'); sw('motion', 'Full animation', 'Turn off for a calmer room and less battery use');

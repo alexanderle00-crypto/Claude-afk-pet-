@@ -1,4 +1,5 @@
 // Starts everything and keeps it turning.
+import { autoOutfit } from './outfits.js';
 import { World } from './world.js';
 import { Character, COLORS } from './character.js';
 import { Brain, ZONES, hit } from './brain.js';
@@ -39,12 +40,17 @@ const abed = () => brain.asleep || (brain.busy === 'sleep' && pet.at === 'bed');
 const AUDIO = ['muted', 'sound', 'ambience', 'music', 'vFx', 'vAmb', 'vMus', 'tape', 'quiet', 'silent', ...LEVEL_KEYS], levels = () => Object.fromEntries(AUDIO.map((k) => [k, S[k]]));
 /** What he has on right now: pyjamas from bedtime until he is up, otherwise whatever was picked. */
 const bedtime = () => !brain.carry && (brain.busy === 'sleep' || pet.at === 'bed' || brain.status === 'off to bed' && pet.y < 400);
-const wearing = () => (S.bedWear && bedtime() ? 'pyjamas' : S.outfit);
+let chosen = null, rethink = 0; // his own pick holds for a little while, so he is not forever getting changed
+const wearing = () => {
+  if (S.bedWear && bedtime()) return 'pyjamas'; if (!S.autoWear) return S.outfit;
+  if (!chosen || T > rethink) { const next = autoOutfit({ wet: world.wx.rain > 0.12, cooking: brain.busy === 'kitchen' && /^(cooking|making (lunch|breakfast))/.test(brain.status), act: S.auto ? brain.block?.act : S.manual, date: now() }); if (next !== chosen) rethink = T + 20; chosen = next; }
+  return chosen;
+};
 function dress() {
   const w = wearing(); if (!world.look || world.look.outfit === w) return; world.look.outfit = w;
   if (T > 1 && S.motion) for (let i = 0; i < 7; i++) world.emit('spark', pet.x + Math.random() * 90 - 45, pet.y - 15 - Math.random() * 55, { vy: -12, life: 0.9, size: 0.6 + Math.random() * 0.4 });
 }
-const look = () => ({ wall: S.wall, rug: S.rug, blanket: S.blanket, fairy: S.fairy, plants: S.plants, posters: S.posters, color: S.color, hat: S.hat, outfit: wearing(), glasses: S.glasses, scarf: S.scarf });
+const look = () => ({ wall: S.wall, rug: S.rug, blanket: S.blanket, fairy: S.fairy, plants: S.plants, posters: S.posters, color: S.color, hat: S.hat, outfit: wearing(), bedHat: S.bedHat, hoodUp: S.hoodUp, glasses: S.glasses, scarf: S.scarf });
 
 /* ---------- keeping the screen on ---------- */
 const wake = { lock: null, state: 'wakeLock' in navigator ? 'off' : 'unsupported' };
@@ -57,9 +63,11 @@ async function keepAwake() {
 /* ---------- settings ---------- */
 const PAINTED = ['wall', 'rug', 'blanket', 'fairy', 'plants', 'posters'];
 function change(key, value) {
+  if (key === 'outfit') S.autoWear = false; if (key === 'hoodUp' && value) S.bedWear = false; if (key === 'autoWear') chosen = null; // picking something by hand wins
   S[key] = value; save(S);
   if (PAINTED.includes(key)) world.paint(look()); else world.look = { ...world.look, ...look() };
   if (AUDIO.includes(key)) { sound.set(levels()); sound.unlock(); }
+  if (key === 'pets') world.pets.set(S.pets, pet);
   if (key === 'motion') world.motion = S.motion;
   if (key === 'outfit' && value !== 'none' && !brain.asleep) brain.overlay('pose', 1.4);
   if (key === 'night') nightfall();
@@ -135,6 +143,7 @@ const up = (e) => {
   if (e.type === 'pointercancel') return;
   const p = world.toRoom(e.clientX, e.clientY), h = pet.head();
   if (Math.abs(p.x - pet.x) < 58 && p.y > h.y - 14 && p.y < pet.y + 12) return brain.tapResident();
+  const a = world.pets.hit(p.x, p.y); if (a) return world.pets.love(a);
   const z = hit(p.x, p.y); if (!z) return;
   if (z.radio) { const on = !S.music || S.muted; if (on && S.muted) change('muted', false); change('music', on); ui.toast(on ? 'Music on' : 'Music off', 1600); ui.refresh(); if (S.music && !brain.asleep) brain.suggest('dance', 'oh, this song'); return; }
   brain.tapThing(z, p.x, p.y);
@@ -146,7 +155,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault()); document.a
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); sound.sleep(); return; }
-  if (Date.now() - hiddenAt > 60000) { brain.sync(); world.cam.ready = false; world.wx.ready = false; } // life went on without us
+  if (Date.now() - hiddenAt > 60000) { brain.sync(); world.pets.settle(pet, abed()); world.cam.ready = false; world.wx.ready = false; } // life went on without us
   prev = performance.now(); sound.unlock(); keepAwake(); tickClock(true); world.tinted = 0;
 });
 
@@ -182,6 +191,7 @@ if (!S.auto && S.manual && brain.acts[S.manual]) brain.manual = S.manual; else S
 if (S.night) brain.manual = 'sleep';
 brain.sync(); brain.lights(); for (const k in world.lamps) world.lamps[k].v = world.lamps[k].on;
 for (let i = 0; i < 40; i++) pet.update(0.05, 0);
+world.pets.sfx = (n) => { if (!S.night) sound.play(n); }; world.pets.set(S.pets, pet); world.pets.settle(pet, abed());
 sound.set(levels()); tickClock(true); keepAwake(); requestAnimationFrame(frame); ui.start();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.tinyLife = { sound, world, pet, brain, S, ZONES, choose, change }; // handy in the console, used by the tests

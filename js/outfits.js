@@ -91,7 +91,7 @@ const acrossRib = (c, x, y, w, h) => { for (let i = 1; i < h; i += 2.6) strokeLi
 /* ---------- the outfits ---------- */
 export const OUTFITS = {
   hoodie: {
-    label: 'Hoodie', lines: ['so soft', 'hood up, world off', 'pocket snacks', 'comfy mode'],
+    hood: '#7d9479', label: 'Hoodie', lines: ['so soft', 'hood up, world off', 'pocket snacks', 'comfy mode'],
     leg: legwear('#4a4a52', '#f6f1e8', { cuff: '#3f3f47' }), sleeve: long('#7d9479', '#6c8369', null, acrossRib),
     body(g, c) {
       const o = c.T * 13; waist(g, '#4a4a52'); torso(g, '#7d9479', { tex: weave(31, 0.1) }); box(g, L + 1, -3.4, W - 2, 4.4, 2, '#6c8369', { lw: 0.9, tex: rib });
@@ -103,7 +103,7 @@ export const OUTFITS = {
   },
 
   blackhoodie: {
-    label: 'Black hoodie', lines: ['all black', 'keeping it simple', 'hood up, world off', 'no trousers needed'],
+    hood: '#2f2d33', label: 'Black hoodie', lines: ['all black', 'keeping it simple', 'hood up, world off', 'no trousers needed'],
     sleeve: long('#2f2d33', '#232127', null, acrossRib),
     body(g, c) {
       const o = c.T * 13; torso(g, '#2f2d33', { tex: weave(31, 0.1) }); box(g, L + 1, -3.4, W - 2, 4.4, 2, '#232127', { lw: 0.9, tex: rib });
@@ -115,7 +115,7 @@ export const OUTFITS = {
   },
 
   baggyhoodie: {
-    label: 'Baggy black hoodie', lines: ['all black', 'keeping it simple', 'low key', 'two sizes up'],
+    hood: '#2f2d33', label: 'Baggy black hoodie', lines: ['all black', 'keeping it simple', 'low key', 'two sizes up'],
     sleeve(g, len) { // wide, slouchy, and a little too long
       form(g, path(`M-9 -10 Q${len * 0.3} -14.5 ${len - 11} -11.5 L${len - 9} 11.5 Q${len * 0.35} 16 -9 10z`), [-9, -14, len, 30], '#2f2d33', { lw: 1.2, rim: 0.24, line: 0.4 });
       fold(g, `M${len - 17} -9 q-3 5 1 9`, 0.5); fold(g, `M${len - 22} 11 q1 -6 5 -8`, 0.5); form(g, rr(len - 12, -9.4, 5.5, 18.8, 2.6), [len - 12, -10, 6, 20], '#232127', { lw: 0.9, tex: acrossRib });
@@ -375,5 +375,10 @@ export const OUTFITS = {
     },
   },
 };
+/** What he would pick himself: for the weather first, then for what he is doing, then by the day. */
+export function autoOutfit({ wet, cooking, act, date }) {
+  if (wet) return 'raincoat'; if (cooking) return 'barista'; if (act === 'work' && date.getDay() === 1) return 'suit';
+  const week = ['knit', 'blackhoodie', 'varsity', 'denim', 'hoodie', 'puffer', 'baggyhoodie']; return week[date.getDay()];
+}
 /** A fluffy little charm for the belt. */
 function catCharm(g, x, y) { form(g, oval(x, y, 4, 3.6), [x - 4, y - 4, 8, 8], WHITE, { lw: 0.8 }); for (const k of [-1, 1]) { form(g, oval(x + k * 2.8, y - 3, 1.6), [x + k * 2.8 - 2, y - 5, 4, 4], WHITE, { lw: 0.7 }); g.fillStyle = INK; g.fill(oval(x + k * 1.3, y - 0.2, 0.55)); } }

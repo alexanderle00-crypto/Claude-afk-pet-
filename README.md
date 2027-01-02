@@ -35,6 +35,7 @@ If the screen still sleeps, set **Settings > Display & Brightness > Auto-Lock > 
 - Tap Claw'd. Tap the laptop, bed, coffee machine, fridge, sofa, TV, lamps, window and more.
 - Listen: rain, wind, thunder, birds and crickets outside, small noises indoors, and a lo-fi radio that writes its own music. The note button turns the music on or off, and the speaker button mutes everything. Each sound has its own volume in settings.
 - Tap the moon for night mode: a dim red clock on a dark screen, like StandBy, with the camera following Claw'd. Rain can keep playing softly; music, small noises and lightning flashes stop. Settings can turn it on by itself at night.
+- Pick pets in settings: cats, dogs, foxes, bunnies, red pandas, hamsters, hedgehogs and ducks, as many as you like or none. They follow Claw'd about, nap, and come along to bed. Tap one to say hello.
 - Hold or drag Claw'd to pick him up. He dangles when you move gently, flails when you go fast, and can be dropped in the other room.
 - Swipe to look into the other room.
 - The list button picks an activity. **Follow the day** returns to the schedule.

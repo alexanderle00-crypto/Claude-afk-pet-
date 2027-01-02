@@ -17,13 +17,13 @@ export const TAPE_NAMES = { auto: 'Suits the moment', home: 'Living room', morni
 /* Every sound belongs to one of these, and each has its own slider in settings. */
 export const LEVELS = {
   weather: { vRain: 'Rain', vWind: 'Wind', vThunder: 'Thunder', vNature: 'Birds and crickets', vCity: 'City and cars', vTv: 'TV' },
-  effects: { vSteps: 'Footsteps', vTyping: 'Typing and clicks', vVoice: "Voice", vKitchen: 'Coffee and cooking', vOther: 'Everything else' },
+  effects: { vSteps: 'Footsteps', vTyping: 'Typing and clicks', vVoice: "Voice", vKitchen: 'Coffee and cooking', vPets: 'Pets', vOther: 'Everything else' },
 };
 export const LEVEL_KEYS = Object.values(LEVELS).flatMap(Object.keys);
 export const LEVEL_DEFAULT = 0.7;
 const BALANCE = { vSteps: 1.6, vTyping: 1.6, vKitchen: 1.3, vVoice: 0.75 }; // so that equal sliders sound about equal
 const OWNER = {};
-for (const [k, list] of Object.entries({ vSteps: 'step land hop', vTyping: 'key click', vVoice: 'say mumble yawn stretch giggle eep breath sneeze', vKitchen: 'brew sip fridge crunch chop sizzle plate water' })) for (const n of list.split(' ')) OWNER[n] = k;
+for (const [k, list] of Object.entries({ vSteps: 'step land hop', vTyping: 'key click', vVoice: 'say mumble yawn stretch giggle eep breath sneeze', vKitchen: 'brew sip fridge crunch chop sizzle plate water', vPets: 'meow woof yip squeak chirp snuffle quack' })) for (const n of list.split(' ')) OWNER[n] = k;
 
 export class Sound {
   constructor() { this.ctx = null; this.at = 0; this.o = { muted: false, sound: true, ambience: true, music: true, vFx: 0.8, vAmb: 0.8, vMus: 0.6, tape: 'auto', quiet: true, silent: false }; this.env = {}; this.due = {}; this.peek = {}; for (const k of LEVEL_KEYS) this.o[k] = LEVEL_DEFAULT; }
@@ -137,7 +137,7 @@ export class Sound {
     ({
       vRain: () => { this.peek.vRain = this.ctx.currentTime + 3; }, vWind: () => { this.peek.vWind = this.ctx.currentTime + 4; }, vThunder: () => this.thunder(0.6), vNature: () => { this.bird(); this.at = 1; this.cricket(); this.at = 0; }, vTv: () => { this.telly(); this.at = 0.8; this.telly(); this.at = 0; },
       vCity: () => this.hiss(2.6, { f: 260, to: 560, q: 0.8, vol: 0.14, attack: 1, out: this.trim.vCity, buf: this.pink }),
-      vSteps: () => go('step', 4, 0.26), vTyping: () => go('key', 7, 0.12), vVoice: () => go('say'), vKitchen: () => { go('chop', 4, 0.2); this.play('plate', 0.95); }, vOther: () => { this.play('page'); this.play('spark', 0.45); }, vFx: () => { go('step', 2, 0.26); this.play('say', 0.6); }, vAmb: () => { this.peek.vRain = this.ctx.currentTime + 3; },
+      vSteps: () => go('step', 4, 0.26), vTyping: () => go('key', 7, 0.12), vVoice: () => go('say'), vKitchen: () => { go('chop', 4, 0.2); this.play('plate', 0.95); }, vPets: () => { go('meow'); setTimeout(() => this.running && this.play('woof'), 700); }, vOther: () => { this.play('page'); this.play('spark', 0.45); }, vFx: () => { go('step', 2, 0.26); this.play('say', 0.6); }, vAmb: () => { this.peek.vRain = this.ctx.currentTime + 3; },
     })[k]?.(); this.update(this.env);
   }
   bird() { const f = rand(2300, 3500), p = this.pan(rand(-0.8, 0.8), this.trim.vNature), n = 2 + ((Math.random() * 4) | 0), up = Math.random() < 0.5; for (let i = 0; i < n; i++) this.tone(f * rand(0.95, 1.08), rand(0.07, 0.13), { vol: rand(0.012, 0.028), to: f * (up ? 1.25 : 0.8), at: i * rand(0.13, 0.19), attack: 0.02, out: p }); }
@@ -224,6 +224,13 @@ const FX = {
   yawn: (T, N, V) => { V(330, 520, 0.6, { vol: 0.07, at: 0.3, vowel: 700 }); V(520, 230, 1.1, { vol: 0.08, at: 0.86, vowel: 900 }); N(1.5, { f: 900, to: 500, q: 0.8, vol: 0.03, at: 0.5, attack: 0.5 }); },
   stretch: (T, N, V) => V(290, 430, 0.9, { vol: 0.05, at: 0.35, vowel: 480 }),
   giggle: (T, N, V) => { for (let i = 0; i < 5; i++) V(rand(480, 560) + i * 16, 420, 0.085, { vol: 0.1, at: i * 0.12, vowel: 1300 }); },
+  meow: (T, N, V) => { const f = rand(520, 640); V(f, f * 1.45, 0.16, { vol: 0.08, vowel: 900 }); V(f * 1.45, f * 0.85, 0.34, { vol: 0.09, at: 0.15, vowel: 1500 }); },
+  woof: (T, N, V) => { for (let i = 0; i < 2; i++) { V(rand(260, 300), 130, 0.13, { vol: 0.15, at: i * 0.24, vowel: 800 }); N(0.06, { f: 700, vol: 0.05, at: i * 0.24 }); } },
+  yip: (T, N, V) => { for (let i = 0; i < 2; i++) V(rand(700, 800), 1150, 0.09, { vol: 0.09, at: i * 0.16, vowel: 1700 }); },
+  squeak: (T) => { for (let i = 0; i < 2; i++) T(rand(1500, 1750), 0.07, { vol: 0.045, at: i * 0.12, to: 2200 }); },
+  chirp: (T) => { for (let i = 0; i < 3; i++) T(980 + i * 90, 0.09, { vol: 0.05, at: i * 0.11, to: 1300 + i * 60, type: 'triangle' }); },
+  snuffle: (T, N) => { for (let i = 0; i < 4; i++) N(0.08, { f: rand(900, 1300), q: 2, vol: 0.06, at: i * 0.13, attack: 0.03 }); },
+  quack: (T, N, V) => { for (let i = 0; i < 2; i++) { T(310, 0.13, { vol: 0.045, at: i * 0.2, to: 210, type: 'sawtooth' }); V(340, 220, 0.13, { vol: 0.08, at: i * 0.2, vowel: 1300 }); } },
   eep: (T, N, V) => V(520, 980, 0.16, { vol: 0.13, vowel: 1500 }),
   breath: (T, N) => { N(0.85, { f: 520, to: 760, q: 1.2, vol: 0.035, attack: 0.45 }); N(1, { f: 620, to: 380, q: 1.2, vol: 0.028, at: 0.9, attack: 0.25 }); },
   happy: (T) => [523, 659, 784].forEach((f, i) => T(f, 0.2, { vol: 0.07, at: i * 0.07, type: 'triangle' })), spark: (T) => [1318, 1760, 2093].forEach((f, i) => T(f, 0.35, { vol: 0.035, at: i * 0.07 })),

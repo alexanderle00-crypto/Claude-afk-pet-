@@ -115,7 +115,7 @@ export class Character {
       if (wear?.leg) wear.leg(g, x, y0 + sitDrop - up * 0.6, h - up * 0.4, back);
     };
     const wear = OUTFITS[look.outfit], on = this.headphones ? 'headphones' : look.hat || 'none';
-    const w = { T, t, dir, walk: p.walk, back: p.back > 0.5, hat: on, bare: on === 'none', abed: this.cap > 0.03, sway: Math.sin(t * 2.1) * 1.2 + p.walk * Math.sin(this.phase) * 3.2 };
+    const w = { T, t, dir, walk: p.walk, back: p.back > 0.5, hat: on, bare: on === 'none', abed: this.capOn || this.cap > 0.03, sway: Math.sin(t * 2.1) * 1.2 + p.walk * Math.sin(this.phase) * 3.2 };
     const hideLegs = p.back > 0.5; // seated and facing away, the seat hides the legs
     if (p.sit < 0.5) [0, 1, 2, 3].forEach(leg);
 
@@ -215,7 +215,13 @@ export class Character {
 
   hat(g, look, T, t) {
     const top = -BH, x = T * 4;
-    if (this.cap > 0.03) { // nightcap goes on at bedtime
+    const hood = look.hoodUp && OUTFITS[look.outfit]?.hood;
+    if (this.cap > 0.03 && hood) { // tucked up with the hood over his head
+      const s = this.cap; g.save(); g.translate(x, (1 - s) * 30); g.globalAlpha *= s;
+      form(g, path('M-48 -10 C-54 -50 -42 -70 -3 -72 C41 -72 54 -50 48 -10 Q0 2 -48 -10z M-35 -18 Q0 -8 35 -18 C40 -42 32 -52 0 -52 C-32 -52 -40 -42 -35 -18z'), [-50, -72, 100, 74], hood, { lw: 1.3, rim: 0.3, tex: weave(67, 0.06) });
+      curve(g, 'M-38.5 -17 C-44 -44 -35 -56 0 -56 C35 -56 44 -44 38.5 -17', tone(hood, 0.28), 1.3); curve(g, 'M-14 -69 Q-2 -64 9 -70', css('#120c10', 0.35), 1.3); g.restore(); return;
+    }
+    if (this.cap > 0.03 && look.bedHat !== false) { // nightcap goes on at bedtime
       const s = this.cap, sway = Math.sin(t * 1.4) * 2; g.save(); g.translate(x, top + 4); g.scale(s, s);
       form(g, path(`M-33 0 C-30 -26 -6 -34 12 -30 C32 -26 ${46 + sway} -12 ${47 + sway} 5 C36 -7 32 -5 32 0z`), [-33, -34, 80, 40], '#7f8fae', { tex: (c) => { c.strokeStyle = css('#efe3c8', 0.8); c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(-2 + i * 5, 8, 42 - i * 4, 19 + i * 8, 0.12, Math.PI, TAU); c.stroke(); } } });
       box(g, -36, -5, 71, 10, 5, '#f3e8d0', { tex: weave(1, 0.14) }); form(g, oval(47 + sway, 8, 6.4), [40 + sway, 2, 13, 13], '#f8efdc', {}); g.restore(); return;

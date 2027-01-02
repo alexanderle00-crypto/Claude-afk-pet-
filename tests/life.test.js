@@ -1,7 +1,8 @@
 // Lives through whole days without a browser, checking the resident never breaks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OUTFITS } from '../js/outfits.js';
+import { OUTFITS, autoOutfit } from '../js/outfits.js';
+import { Pets, MAX_PETS, tidyPets, countPets } from '../js/pets.js';
 import { within, blockAt, tidySchedule, DEFAULT_SCHEDULE, BLOCK_NAMES } from '../js/schedule.js';
 import { skyAt, solarHour, sunTimes } from '../js/daylight.js';
 import { Weather, forecast, weathered } from '../js/weather.js';
@@ -88,11 +89,11 @@ test('older settings are carried over, and nonsense is ignored', () => {
 });
 test('each sound keeps its own volume', () => {
   const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) };
-  let s = load(); assert.ok(LEVEL_KEYS.length === 11 && LEVEL_KEYS.every((k) => s[k] === 0.7)); LEVEL_KEYS.forEach((k, i) => { s[k] = i / 10; }); save(s); s = load(); LEVEL_KEYS.forEach((k, i) => assert.equal(s[k], i / 10));
+  let s = load(); assert.ok(LEVEL_KEYS.length === 12 && LEVEL_KEYS.every((k) => s[k] === 0.7)); LEVEL_KEYS.forEach((k, i) => { s[k] = i / 20; }); save(s); s = load(); LEVEL_KEYS.forEach((k, i) => assert.equal(s[k], i / 20));
 });
 test('pyjamas in bed are on unless switched off', () => {
   const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) };
-  assert.equal(load().bedWear, true); box['tinylife.v1'] = '{"v":2,"outfit":"suit"}'; assert.equal(load().bedWear, true); box['tinylife.v1'] = '{"v":2,"bedWear":false}'; assert.equal(load().bedWear, false); assert.ok(OUTFITS.pyjamas.body);
+  assert.equal(load().bedWear, true); assert.equal(load().bedHat, true); assert.equal(load().hoodUp, false); box['tinylife.v1'] = '{"v":2,"outfit":"suit"}'; assert.equal(load().bedWear, true); box['tinylife.v1'] = '{"v":2,"bedWear":false}'; assert.equal(load().bedWear, false); assert.ok(OUTFITS.pyjamas.body);
 });
 test('night hours can cross midnight', () => {
   const w = (h, m) => within(h * 60 + m, '22:30', '07:00'); assert.deepEqual([w(22, 29), w(22, 30), w(2, 0), w(6, 59), w(7, 0)], [false, true, true, true, false]); assert.ok(within(800, '13:00', '14:00') && !within(900, '13:00', '14:00'));
@@ -111,3 +112,22 @@ test('picked up from anything, swung about and dropped, and the day goes on', ()
   }
 });
 const clamp01 = (x) => Math.min(1900, Math.max(300, x));
+
+test('pets: none by default, silly numbers tidied, and a full house behaves day and night', () => {
+  assert.deepEqual(tidyPets({}), {}); assert.deepEqual(tidyPets({ cat: 2, dog: '1', dragon: 4, fox: -3, duck: 1.9 }), { cat: 2, dog: 1, duck: 1 }); assert.equal(countPets(tidyPets({ cat: 99, dog: 99, fox: 99, bunny: 99 })), MAX_PETS);
+  const P = new Pets(), C = { x: 620, y: 441, hang: 0, at: null }; P.set({ cat: 2, dog: 2, fox: 1, bunny: 1, redpanda: 1, hamster: 1, hedgehog: 1, duck: 1 }, C); P.settle(C, false); assert.equal(P.list.length, 10);
+  const modes = new Set();
+  for (let i = 0; i < 60000; i++) {
+    const t = i * 0.05, asleep = t > 1500 && t < 2400; if (i % 2400 === 0) C.x = C.x < 1100 ? 1700 : 620; if (asleep) { C.x = 938; C.y = 343; C.at = 'bed'; } else { C.y = 441; C.at = null; }
+    P.update(0.05, C, asleep, false); for (const p of P.list) { modes.add(p.mode); assert.ok(p.x > 30 && p.x < 2190 && p.y > 300 && p.y < 472 && Number.isFinite(p.turn), `${p.kind} at ${p.x},${p.y}`); }
+    if (i === 46000) { assert.ok(P.list.filter((p) => p.asleep).length >= 8, 'asleep when he is'); assert.ok(P.list.filter((p) => p.x < 1113).length >= 9, 'in his room'); }
+  }
+  for (const m of ['sit', 'walk', 'sleep', 'jump']) assert.ok(modes.has(m), m);
+  const seats = P.list.filter((p) => p.perch).map((p) => p.perch); assert.equal(new Set(seats).size, seats.length, 'one to a seat');
+  const first = P.list[0]; P.set({ cat: 1 }, C); assert.deepEqual(P.list, [first]); assert.equal(P.hit(first.x, first.y - 15), first); P.set({}, C); assert.equal(P.list.length, 0);
+});
+test('what he would wear', () => {
+  const mon = new Date(2027, 0, 4, 10), d = { wet: false, cooking: false, act: 'free', date: mon };
+  assert.equal(autoOutfit({ ...d, wet: true, cooking: true }), 'raincoat'); assert.equal(autoOutfit({ ...d, cooking: true }), 'barista'); assert.equal(autoOutfit({ ...d, act: 'work' }), 'suit');
+  for (let i = 0; i < 7; i++) assert.ok(OUTFITS[autoOutfit({ ...d, date: new Date(2027, 0, 4 + i) })]);
+});

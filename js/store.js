@@ -1,11 +1,12 @@
 // Settings, kept on this phone only.
 import { OUTFITS } from './outfits.js';
+import { tidyPets } from './pets.js';
 import { LEVEL_KEYS, LEVEL_DEFAULT } from './audio.js';
 import { DEFAULT_SCHEDULE, tidySchedule } from './schedule.js';
 const KEY = 'tinylife.v1';
 export const DEFAULTS = {
   auto: true, manual: null, h24: null, seconds: true, sky: 'auto', rise: '', set: '', sound: true, ambience: true, music: true, muted: false, vFx: 0.8, vAmb: 0.8, vMus: 0.6, tape: 'auto', quiet: true, silent: false, weather: 'auto', night: false, nightAuto: false, nightFrom: '22:30', nightTo: '07:00', nightIn: false, vNight: 0.35, v: 2, motion: true, dim: true, wake: true,
-  name: "Claw'd", color: 'coral', hat: 'none', outfit: 'none', bedWear: true, glasses: false, scarf: false,
+  name: "Claw'd", color: 'coral', hat: 'none', outfit: 'none', bedWear: true, bedHat: true, hoodUp: false, autoWear: false, pets: {}, glasses: false, scarf: false,
   wall: 'cream', rug: 'cream', blanket: 'oat', fairy: true, plants: true, posters: true, hinted: false,
   schedule: DEFAULT_SCHEDULE, ...Object.fromEntries(LEVEL_KEYS.map((k) => [k, LEVEL_DEFAULT])),
 };
@@ -25,7 +26,7 @@ export function load() {
   }
   for (const k of ['nightFrom', 'nightTo']) if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s[k])) s[k] = DEFAULTS[k];
   s.name = String(s.name).slice(0, 14); if (s.name === 'Pip') s.name = DEFAULTS.name; // its name before it was Claw'd
-  s.schedule = tidySchedule(s.schedule);
+  s.pets = tidyPets(s.pets); s.schedule = tidySchedule(s.schedule);
   if (s.h24 === null) { try { s.h24 = /^h2[34]/.test(new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle || ''); } catch { s.h24 = false; } }
   return s;
 }

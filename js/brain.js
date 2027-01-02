@@ -51,6 +51,7 @@ export class Brain {
 
   /** Tidy up whatever a previous activity left half done. */
   reset() {
+    for (const p of this.W.pets?.list || []) p.held = false;
     if (this.carry) { this.carry = null; this.C.hang = 0; this.C.rush = 0; this.C.y = this.C.ground = LANE; }
     const s = this.W.s, C = this.C; s.fridgeT = 0; s.pan = null; s.chop = false; s.brewing = null; s.cup = null; s.meal = null; s.tvT = 0;
     C.held = null; C.moving = false; C.headphones = false; C.p.lift = C.p.lift || 0; this.zz = 0;
@@ -253,6 +254,13 @@ export class Brain {
     } },
     dance: { label: 'Dance', status: 'dancing', *run() { this.do('dancing'); yield* this.leave(); yield* this.walk(this.C.x < BW - 13 ? 740 : KX + 590); this.play('dance'); for (let i = 0; i < 12; i++) { const h = this.C.head(); if (i % 2) this.W.emit('note', h.x + rand(-50, 50), h.y, { vy: -20, sway: 20, life: 1.8 }); yield 0.75; } yield* this.anim('pose', 1.3); } },
     stretch: { label: 'Stretch', status: 'stretching', *run() { this.do('stretching'); yield* this.leave(); yield* this.anim('stretch', 2.8); this.play('idle'); yield 0.6; yield* this.anim('stretch', 2.8); this.play('idle'); yield 1.4; } },
+    cuddle: { label: 'Cuddle a pet', status: 'cuddling a pet', *run() {
+      const C = this.C, pets = this.W.pets, p = pets?.near(C); if (!p) return yield* this.acts.nothing.run.call(this);
+      const name = p.k.label.toLowerCase(); this.do(`cuddling a ${name}`); p.held = true; if (p.tx !== null) pets.rest(p, 'sit', 20); yield* this.leave();
+      const side = p.x < 220 || (p.x > KX && p.x < KX + 160) ? 1 : p.x > KX + 900 || (p.x < BW && p.x > 960) ? -1 : Math.sign(C.x - p.x) || 1; yield* this.walk(clamp(p.x + side * 78, 80, 2140), LANE); C.face = -side * 0.6; p.dir = side;
+      this.play('reach'); if (chance(0.6)) this.say([`good ${name}`, 'who is a good one', 'so fluffy', 'hello you'], this.t - this.lastSay > 15);
+      for (let i = 0; i < 3; i++) { pets.love(p, i === 0); this.play(i % 2 ? 'petted' : 'laugh'); yield rand(1.4, 2.2); } p.held = false; this.play('idle'); yield 1;
+    } },
     nothing: { label: 'Do nothing', status: 'doing absolutely nothing', *run() { this.do('doing absolutely nothing'); yield* this.leave(); this.C.face = 0; this.play('idle'); yield rand(6, 10); this.C.face = pick([-0.5, 0, 0.5]); this.maybe(LINES.nothing, 0.35); yield rand(4, 9); } },
     wander: { label: 'Wander about', status: 'wandering about', *run() { this.do('wandering about'); yield* this.leave(); const h = this.C.x < BW - 13; for (let i = 0; i < 2; i++) { yield* this.walk(h ? rand(420, 1000) : KX + rand(140, 940), LANE, 0.8); this.C.face = 0; yield rand(1.5, 4); } } },
     odd: { label: 'Surprise me', status: 'up to something', *run() {
@@ -281,6 +289,7 @@ export class Brain {
     if (slow) this.say(LINES.wake); this.replay('stretch'); yield 2.8; C.at = 'bed'; yield* this.leave(); if (slow) { yield* this.anim('yawn', 2.3); yield* this.anim('stretch', 2.8); } C.sleepy = 0;
   }
   *choose(menu) {
+    if (this.last !== 'cuddle' && this.C.held !== 'mug' && this.W.pets?.near(this.C) && chance(0.2)) { this.last = 'cuddle'; return yield* this.acts.cuddle.run.call(this); }
     const list = Object.entries(menu).filter(([k]) => k !== this.last); let r = Math.random() * list.reduce((a, [, w]) => a + w, 0);
     const [id] = list.find(([, w]) => (r -= w) <= 0) || list[0]; this.last = id; yield* this.acts[id].run.call(this);
     if (id !== 'coffee' && this.C.held === 'mug') this.C.held = null;
