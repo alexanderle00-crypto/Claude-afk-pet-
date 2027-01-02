@@ -163,17 +163,16 @@ export class World {
 
     /* camera: settle on the room, lean towards the resident, follow through doors */
     const cam = this.cam, vw = this.viewW, room = C.x < BW - 13 ? 0 : 1, R = ROOMS[room];
-    const n = smooth(this.night), zoom = lerp(1, this.tall ? 1.3 : 1.75, n), near = vw / zoom; // at night the camera comes in close and keeps the resident in the middle
+    const n = smooth(this.night); // at night the camera keeps the resident in the middle
     let to;
     if (vw > R.w * 0.86) to = R.x + (R.w - vw) / 2 + (C.x - R.x - R.w / 2) * 0.09;
     else to = C.x - vw / 2 + C.p.turn * vw * 0.07;
     if (n < 0.5 && (now < cam.panUntil || cam.dragging)) to = cam.panTo; else cam.pan = 0;
-    to = lerp(to, C.x - vw / 2, n); const lo = (near - vw) / 2, hi = W - (near + vw) / 2; to = near > W ? (W - vw) / 2 : clamp(to, lo, hi);
-    if (!cam.ready) { cam.x = to; cam.y = C.y; cam.v = 0; cam.ready = true; }
+    to = lerp(to, C.x - vw / 2, n); to = clamp(to, 0, Math.max(0, W - vw)); if (vw > W) to = (W - vw) / 2;
+    if (!cam.ready) { cam.x = to; cam.v = 0; cam.ready = true; }
     const kf = cam.dragging ? 160 : lerp(5.2, 70, n), damp = 2 * Math.sqrt(kf); cam.v += ((to - cam.x) * kf - cam.v * damp) * Math.min(dt, 0.04); cam.x += cam.v * Math.min(dt, 0.04); cam.room = room;
-    if (near <= W) cam.x = clamp(cam.x, lo, hi);
-    cam.y += (C.y - cam.y) * Math.min(1, dt * 3); const s = this.scale * zoom;
-    this.view = { s, x: cam.x + (vw - near) / 2, w: near, top: lerp(this.top, Math.max(this.vh - H * s, this.vh * (this.tall ? 0.74 : 0.94) - cam.y * s), n) };
+    if (cam.x < 0 || cam.x > W - vw) cam.x = clamp(cam.x, 0, Math.max(0, W - vw));
+    this.view.x = cam.x;
 
     for (const p of this.parts) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx += Math.sin(p.age * 3 + p.seed) * dt * (p.sway || 0); if (p.g) p.vy += p.g * dt; }
     this.parts = this.parts.filter((p) => p.age < p.life);
