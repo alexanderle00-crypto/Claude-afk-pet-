@@ -1,4 +1,5 @@
 // Settings, kept on this phone only.
+import { OUTFITS } from './outfits.js';
 import { LEVEL_KEYS, LEVEL_DEFAULT } from './audio.js';
 import { DEFAULT_SCHEDULE, tidySchedule } from './schedule.js';
 const KEY = 'tinylife.v1';
@@ -9,7 +10,7 @@ export const DEFAULTS = {
   schedule: DEFAULT_SCHEDULE, ...Object.fromEntries(LEVEL_KEYS.map((k) => [k, LEVEL_DEFAULT])),
 };
 const ONE_OF = {
-  outfit: ['none', 'femboy'],
+  outfit: ['none', ...Object.keys(OUTFITS)],
   tape: ['auto', 'home', 'morning', 'rainy', 'sleepy'], weather: ['auto', 'clear', 'cloudy', 'rain', 'storm'],
   sky: ['auto', 'day', 'golden', 'night'], color: ['coral', 'peach', 'honey', 'sage', 'sky', 'plum', 'cocoa'], hat: ['none', 'beanie', 'sprout', 'beret', 'bow', 'headphones'],
   wall: ['cream', 'sage', 'clay', 'dusk'], rug: ['cream', 'rust', 'olive'], blanket: ['oat', 'olive', 'plum', 'navy'],

@@ -1,6 +1,7 @@
 // Lives through whole days without a browser, checking the resident never breaks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OUTFITS } from '../js/outfits.js';
 import { within, blockAt, tidySchedule, DEFAULT_SCHEDULE, BLOCK_NAMES } from '../js/schedule.js';
 import { skyAt, solarHour, sunTimes } from '../js/daylight.js';
 import { Weather, forecast, weathered } from '../js/weather.js';
@@ -94,5 +95,5 @@ test('night hours can cross midnight', () => {
 });
 test('an outfit is remembered, and an unknown one is dropped', () => {
   const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) };
-  let s = load(); assert.equal(s.outfit, 'none'); s.outfit = 'femboy'; save(s); assert.equal(load().outfit, 'femboy'); box['tinylife.v1'] = '{"v":2,"outfit":"cape"}'; assert.equal(load().outfit, 'none');
+  let s = load(); assert.equal(s.outfit, 'none'); for (const [k, o] of Object.entries(OUTFITS)) { s.outfit = k; save(s); assert.equal(load().outfit, k); assert.ok(o.label && o.body && o.lines.length > 3); } box['tinylife.v1'] = '{"v":2,"outfit":"cape"}'; assert.equal(load().outfit, 'none');
 });

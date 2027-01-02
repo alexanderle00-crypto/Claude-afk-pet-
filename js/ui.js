@@ -1,4 +1,5 @@
 // The two drawers: "what should it do" and settings.
+import { OUTFITS } from './outfits.js';
 import { BLOCK_NAMES, DEFAULT_SCHEDULE, tidySchedule, blockAt } from './schedule.js';
 import { TAPE_NAMES, LEVELS, LEVEL_KEYS, LEVEL_DEFAULT } from './audio.js';
 import { WEATHER } from './weather.js';
@@ -74,7 +75,7 @@ export class UI {
     sw('dim', 'Dim while asleep', 'A darker screen at night, once it has gone to bed');
     h2('Weather outside'); chips('weather', Object.entries(WEATHER)); if (S.weather === 'auto') p('Invented from the date, not your real weather, so it needs no location. A new spell can start every three hours.');
     h2('Character'); out.push(el('label', { className: 'row' }, el('span', {}, 'Name'), el('input', { type: 'text', id: 'set-name', value: S.name, maxLength: 14, autocomplete: 'off', onchange: (e) => redo('name', e.target.value.trim() || "Claw'd") })));
-    label('Colour'); dots('color', Object.entries(COLORS)); label('Outfit'); chips('outfit', [['none', 'Nothing'], ['femboy', 'Femboy']]); label('On its head'); chips('hat', [['none', 'Nothing'], ['sprout', 'Sprout'], ['beanie', 'Beanie'], ['beret', 'Beret'], ['bow', 'Bow'], ['headphones', 'Headphones']]); sw('glasses', 'Glasses'); sw('scarf', 'Scarf');
+    label('Colour'); dots('color', Object.entries(COLORS)); label('Outfit'); chips('outfit', [['none', 'Nothing'], ...Object.entries(OUTFITS).map(([k, o]) => [k, o.label])]); label('On its head'); chips('hat', [['none', 'Nothing'], ['sprout', 'Sprout'], ['beanie', 'Beanie'], ['beret', 'Beret'], ['bow', 'Bow'], ['headphones', 'Headphones']]); sw('glasses', 'Glasses'); sw('scarf', 'Scarf');
     h2('Rooms'); label('Walls'); dots('wall', Object.entries(WALLS).map(([k, v]) => [k, v[0]])); label('Rug'); dots('rug', Object.entries(RUGS).map(([k, v]) => [k, v[0]])); label('Blanket'); dots('blanket', Object.entries(BLANKETS).map(([k, v]) => [k, v[0]]));
     sw('fairy', 'Fairy lights'); sw('plants', 'Plants'); sw('posters', 'Pictures and photos');
     h2('Screen'); sw('motion', 'Full animation', 'Turn off for a calmer room and less battery use');
