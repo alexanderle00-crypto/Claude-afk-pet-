@@ -103,7 +103,19 @@ export const OUTFITS = {
   },
 
   blackhoodie: {
-    label: 'Black hoodie', lines: ['all black', 'keeping it simple', 'low key', 'two sizes up'],
+    label: 'Black hoodie', lines: ['all black', 'keeping it simple', 'hood up, world off', 'no trousers needed'],
+    sleeve: long('#2f2d33', '#232127', null, acrossRib),
+    body(g, c) {
+      const o = c.T * 13; torso(g, '#2f2d33', { tex: weave(31, 0.1) }); box(g, L + 1, -3.4, W - 2, 4.4, 2, '#232127', { lw: 0.9, tex: rib });
+      if (c.back) { form(g, path('M-27 -24 Q-29 -8 0 -5 Q29 -8 27 -24z'), [-28, -24, 56, 19], '#29272d', { lw: 1.1, rim: 0.3 }); fold(g, 'M-18 -22 Q-16 -12 0 -10 Q16 -12 18 -22'); return; }
+      form(g, path(`M${o - 17} -11 L${o + 17} -11 L${o + 22} -3.6 L${o - 22} -3.6z`), [o - 22, -11, 44, 8], '#29272d', { lw: 0.9, rim: 0.3 });
+      form(g, path(`M${o - 33} -24 Q${o - 27} -12 ${o} -11.5 Q${o + 27} -12 ${o + 33} -24 Q${o + 20} -18.5 ${o} -18.5 Q${o - 20} -18.5 ${o - 33} -24z`), [o - 33, -24, 66, 13], '#3a373f', { lw: 1.1, rim: 0.34 });
+      for (const k of [-1, 1]) { const x = o + k * 7; strokeLine(g, [[x, -13], [x + c.sway * 0.25, -6.5]], '#5d5964', 1.5); strokeLine(g, [[x + c.sway * 0.25, -6.6], [x + c.sway * 0.28, -5]], '#77727f', 1.9); }
+    },
+  },
+
+  baggyhoodie: {
+    label: 'Baggy black hoodie', lines: ['all black', 'keeping it simple', 'low key', 'two sizes up'],
     sleeve(g, len) { // wide, slouchy, and a little too long
       form(g, path(`M-9 -10 Q${len * 0.3} -14.5 ${len - 11} -11.5 L${len - 9} 11.5 Q${len * 0.35} 16 -9 10z`), [-9, -14, len, 30], '#2f2d33', { lw: 1.2, rim: 0.24, line: 0.4 });
       fold(g, `M${len - 17} -9 q-3 5 1 9`, 0.5); fold(g, `M${len - 22} 11 q1 -6 5 -8`, 0.5); form(g, rr(len - 12, -9.4, 5.5, 18.8, 2.6), [len - 12, -10, 6, 20], '#232127', { lw: 0.9, tex: acrossRib });
