@@ -5,6 +5,8 @@ export const DEFAULT_SCHEDULE = [
   { t: '17:00', a: 'finish' }, { t: '18:00', a: 'dinner' }, { t: '19:00', a: 'relax' },
   { t: '22:00', a: 'winddown' }, { t: '23:00', a: 'sleep' },
 ];
+/** Is this minute of the day between two times? The window may cross midnight. */
+export const within = (m, from, to) => { const a = toMin(from), b = toMin(to); return a <= b ? m >= a && m < b : m >= a || m < b; };
 export const BLOCK_NAMES = {
   wake: 'Waking up', coffee: 'Coffee and breakfast', ready: 'Getting ready', work: 'Working', lunch: 'Lunch',
   finish: 'Finishing work', dinner: 'Making dinner', relax: 'Relaxing', free: 'Free time', winddown: 'Getting sleepy', sleep: 'Sleeping',

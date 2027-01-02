@@ -236,6 +236,7 @@ export class World {
     if (vis.length > 1 || cam.x + this.viewW > 1092) { this.lintel.draw(c); if (this.top > 0) { c.save(); c.beginPath(); c.rect(1100, -this.top / this.scale - 2, 26, this.top / this.scale + 4); c.clip(); this.lintel.extend(c, this.top / this.scale); c.restore(); } }
     if (vis.includes(1)) this.table.draw(c);
     this.air(vis, t, C);
+    if (this.night > 0.01) { c.globalCompositeOperation = 'multiply'; c.fillStyle = css(mix('#ffffff', '#ff4a30', this.night)); c.setTransform(1, 0, 0, 1, 0, 0); c.fillRect(0, 0, this.cv.width, this.cv.height); c.globalCompositeOperation = 'source-over'; } // red light is easiest on sleepy eyes
     if (this.wx.flash > 0.01) { c.globalCompositeOperation = 'lighter'; for (const r of vis) { const w = WINDOWS[r]; this.glow(w.x + w.w / 2, w.y + w.h / 2 + 60, 620, '#b9c6f5', this.wx.flash * (0.16 + sky.dark * 0.3)); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
   }
 

@@ -61,9 +61,9 @@ export class Sound {
     this.buildWeather(G); this.buildRadio(G, imp); this.mix(true);
   }
   mix(now) {
-    if (!this.ctx) return; const o = this.o, hush = o.quiet && this.env.asleep, to = (g, v, s) => { if (now) g.gain.value = v; else g.gain.setTargetAtTime(v, this.ctx.currentTime, s); }, cur = (v) => v * v * 1.25; // sliders feel even when squared
+    if (!this.ctx) return; const o = this.o, hush = this.env.night || (o.quiet && this.env.asleep), to = (g, v, s) => { if (now) g.gain.value = v; else g.gain.setTargetAtTime(v, this.ctx.currentTime, s); }, cur = (v) => v * v * 1.25; // sliders feel even when squared
     for (const k of LEVEL_KEYS) to(this.trim[k], (o[k] / LEVEL_DEFAULT) ** 2 * (BALANCE[k] || 1), 0.06);
-    to(this.master, this.wanted ? 1 : 0, 0.12); to(this.fx, o.sound ? cur(o.vFx) * (hush ? 0.35 : 1) : 0, 0.12);
+    to(this.master, this.wanted ? 1 : 0, 0.12); to(this.fx, o.sound ? cur(o.vFx) * (this.env.night ? 0 : hush ? 0.35 : 1) : 0, 0.12);
     to(this.amb, o.ambience ? cur(o.vAmb) * (hush ? 0.6 : 1) : 0, hush ? 2 : 0.3); to(this.mus, o.music && !hush ? cur(o.vMus) : 0, hush ? 5 : 0.35);
   }
   /** A looping stereo buffer whose end melts into its start. */
@@ -118,9 +118,9 @@ export class Sound {
   }
   /** Called a few times a second with what is going on outside and in. */
   update(env) {
-    const was = this.env.asleep; this.env = env; if (!this.ctx || !(this.running || this.offline)) return;
+    const was = this.env.asleep, wasNight = this.env.night; this.env = env; if (!this.ctx || !(this.running || this.offline)) return;
     const now = this.ctx.currentTime, w = this.w, to = (g, v) => g.gain.setTargetAtTime(v, now, 0.8), { storm = 0, cloud = 0, dark = 0 } = env, seen = (k, v, least) => (this.peek[k] > now ? Math.max(v, least) : v), rain = seen('vRain', env.rain || 0, 0.6), wind = seen('vWind', env.wind || 0, 0.8);
-    if (was !== env.asleep) this.mix();
+    if (was !== env.asleep || wasNight !== env.night) this.mix();
     to(w.wash, rain * 0.3 + storm * 0.16); to(w.drops, Math.min(1, rain * 1.5) * 0.42); to(w.sill, Math.min(1, rain * 1.3) * 0.34); to(w.wind, wind * wind * 0.75); to(w.city, 0.1 * (1 - rain * 0.6)); this.washLp.frequency.setTargetAtTime(1500 + rain * 2300, now, 1);
     if (this.o.ambience) {
       const every = (k, a, b, fn) => { this.due[k] ??= now + rand(a, b) * 0.4; if (now >= this.due[k]) { this.due[k] = now + rand(a, b); fn(); } };
@@ -173,7 +173,7 @@ export class Sound {
   which() { const e = this.env, h = e.hour ?? 14; if (this.o.tape !== 'auto') return this.o.tape; return h >= 21.5 || h < 5 ? 'sleepy' : (e.rain || 0) > 0.3 ? 'rainy' : h < 11 ? 'morning' : 'home'; }
   /** Write the music a couple of seconds ahead of the needle. */
   pump(until) {
-    const on = this.o.music && !(this.o.quiet && this.env.asleep), now = this.ctx.currentTime; this.dust.gain.setTargetAtTime(on ? 0.5 : 0, now, 0.4);
+    const on = this.o.music && !this.env.night && !(this.o.quiet && this.env.asleep), now = this.ctx.currentTime; this.dust.gain.setTargetAtTime(on ? 0.5 : 0, now, 0.4);
     if (!on) { this.next = 0; return; }
     if (this.next < now) { this.next = now + 0.15; this.bar = 0; }
     while (this.next < until) this.playBar();

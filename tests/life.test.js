@@ -1,7 +1,7 @@
 // Lives through whole days without a browser, checking the resident never breaks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blockAt, tidySchedule, DEFAULT_SCHEDULE, BLOCK_NAMES } from '../js/schedule.js';
+import { within, blockAt, tidySchedule, DEFAULT_SCHEDULE, BLOCK_NAMES } from '../js/schedule.js';
 import { skyAt, solarHour, sunTimes } from '../js/daylight.js';
 import { Weather, forecast, weathered } from '../js/weather.js';
 import { load, save } from '../js/store.js';
@@ -88,4 +88,11 @@ test('older settings are carried over, and nonsense is ignored', () => {
 test('each sound keeps its own volume', () => {
   const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) };
   let s = load(); assert.ok(LEVEL_KEYS.length === 11 && LEVEL_KEYS.every((k) => s[k] === 0.7)); LEVEL_KEYS.forEach((k, i) => { s[k] = i / 10; }); save(s); s = load(); LEVEL_KEYS.forEach((k, i) => assert.equal(s[k], i / 10));
+});
+test('night hours can cross midnight', () => {
+  const w = (h, m) => within(h * 60 + m, '22:30', '07:00'); assert.deepEqual([w(22, 29), w(22, 30), w(2, 0), w(6, 59), w(7, 0)], [false, true, true, true, false]); assert.ok(within(800, '13:00', '14:00') && !within(900, '13:00', '14:00'));
+});
+test('an outfit is remembered, and an unknown one is dropped', () => {
+  const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) };
+  let s = load(); assert.equal(s.outfit, 'none'); s.outfit = 'femboy'; save(s); assert.equal(load().outfit, 'femboy'); box['tinylife.v1'] = '{"v":2,"outfit":"cape"}'; assert.equal(load().outfit, 'none');
 });

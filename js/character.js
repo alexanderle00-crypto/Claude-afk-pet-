@@ -108,7 +108,12 @@ export class Character {
       const x = lx * (1 - Math.abs(T) * 0.12) + T * 2 + swing, sitDrop = p.sit * 5;
       const y0 = lerp(-19, -9, p.sit), h = lerp(19, 14, p.sit);
       form(g, rr(x - 6.2, y0 + sitDrop - up * 0.6, 12.4, h - up * 0.4, [3, 3, 5, 5]), [x - 7, y0, 14, h], back ? tone2(col, -0.2) : tone2(col, -0.07), { lw: 1, rim: 0.12, hi: 0.02 });
+      if (fem) { // long striped socks
+        const top = y0 + sitDrop - up * 0.6, hh = h - up * 0.4, sy = top + hh * 0.2, sh = hh * 0.8;
+        form(g, rr(x - 6.6, sy, 13.2, sh, [2, 2, 5, 5]), [x - 7, sy, 14, sh], back ? '#e2d3d8' : '#fbf1f2', { lw: 1, rim: 0.1, tex: (c) => { c.fillStyle = back ? '#c97f98' : '#ec9ab4'; for (let k = 0; k < 4; k++) c.fillRect(x - 8, sy + 2.2 + k * 4.3, 16, 2.1); } });
+      }
     };
+    const fem = look.outfit === 'femboy', sway = Math.sin(t * 2.1) * 1.2 + p.walk * Math.sin(this.phase) * 3.2;
     const hideLegs = p.back > 0.5; // seated and facing away, the seat hides the legs
     if (p.sit < 0.5) [0, 1, 2, 3].forEach(leg);
 
@@ -116,11 +121,14 @@ export class Character {
     g.rotate(p.rot + p.walk * (Math.sin(this.phase) * 0.028 + dir * 0.03));
     g.scale(p.sx, p.sy);
 
+    if (fem) { // a cat tail, swishing behind
+      const s = -dir, w = Math.sin(t * 1.9) * 7; for (const [c, lw] of [['#8a4560', 9.5], ['#ec9ab4', 7.3]]) curve(g, `M${s * 34} -9 C${s * 56} -4 ${s * (62 + w * 0.4)} -22 ${s * (55 + w)} -40`, c, lw); curve(g, `M${s * (58 + w * 0.9)} -33 L${s * (55 + w)} -40`, '#fbf1f2', 7.3);
+    }
     /* arms that belong behind the body */
     const swingA = p.walk * Math.sin(this.phase) * 0.45;
     const armL = { s: -1, a: p.aL + swingA, e: p.eL, f: p.fL }, armR = { s: 1, a: p.aR - swingA, e: p.eR, f: p.fR };
     const behind = (m) => m.f <= 0.45 || this.far(m, T);
-    for (const m of [armL, armR]) if (behind(m)) this.arm(g, m, T, col);
+    for (const m of [armL, armR]) if (behind(m)) this.arm(g, m, T, col, fem);
 
     /* body: a side plane peeks out as it turns, then the front face over it */
     const side = Math.abs(T) * 14;
@@ -135,17 +143,19 @@ export class Character {
     /* the face slides round the head as it turns away */
     g.save(); g.clip(face);
     const cx = fx + fw / 2 + T * 5 + p.back * dir * 74, ey = -BH + 20;
+    if (fem) p.blush = Math.max(p.blush, 0.55);
     if (p.back < 0.96) this.face_(g, p, cx, ey, look, col, T);
     g.restore();
 
     if (p.sit >= 0.5 && !hideLegs) [0, 1, 2, 3].forEach((i) => { g.save(); g.translate(0, 3); leg(i); g.restore(); });
 
+    if (fem) this.femboy(g, T, t, sway);
     this.hat(g, look, T, t);
 
     /* arms in front, with whatever they hold */
     const f = [armL, armR].filter((m) => !behind(m));
     if (this.held === 'book') openBook(g, T * 8, -17, 1.12, this.flip, '#a4583d');
-    for (const m of f) this.arm(g, m, T, col);
+    for (const m of f) this.arm(g, m, T, col, fem);
     if (this.held && this.held !== 'book') {
       const h = this.hand(this.held === 'spatula' || this.held === 'can' || this.held === 'plane' ? armR : armR, T);
       if (this.held === 'mug') { g.save(); g.translate(h.x, h.y + 6); g.rotate(p.rot * 2 - Math.max(0, armR.a - 0.25) * 0.9); mug(g, 0, 0, 1.04); g.restore(); this.steamAt = h; }
@@ -167,14 +177,34 @@ export class Character {
     if (m.f > 0.45 && Math.abs(T) <= 0.3) { const a = m.a; return { x: b.x - m.s * Math.cos(a) * 6, y: b.y - Math.sin(a) * l }; }
     return { x: b.x + b.dir * Math.cos(m.a) * l, y: b.y - Math.sin(m.a) * l };
   }
-  arm(g, m, T, col) {
+  arm(g, m, T, col, sleeve) {
     const b = this.armBase(m, T), len = 20 + m.e, front = m.f > 0.45;
     g.save(); g.translate(b.x, b.y);
     // Facing us with a hand up front, the arm folds inwards across the body.
     const inward = front && Math.abs(T) <= 0.3 ? -1 : 1;
     g.scale(b.dir * inward, 1); g.rotate(-m.a);
     form(g, rr(-7, -8.2, len + 5, 16.4, 6.5), [-7, -8, len + 5, 16], tone2(col, front ? 0.04 : -0.1), { lw: 1.1, rim: 0.28, line: front ? 0.45 : 0.4 });
+    if (sleeve) { const l = len - 5; form(g, rr(-8, -9.4, l, 18.8, 7), [-8, -9, l, 19], front ? '#f6b6c9' : '#eda3b9', { lw: 1.1, rim: 0.25, line: 0.4 }); form(g, rr(l - 11, -10, 5.5, 20, 2.6), [l - 11, -10, 6, 20], '#fbf1f2', { lw: 0.9 }); } // sleeves a size too big
     g.restore();
+  }
+
+  /** Cropped pink jumper, pleated skirt, choker with a bell, and cat ears. */
+  femboy(g, T, t, sway) {
+    const L = -BW / 2 - 1.5, W = BW + 3, back = this.p.back > 0.5;
+    form(g, rr(L, -21, W, 14, [3, 3, 5, 5]), [L, -21, W, 14], '#f6b6c9', { lw: 1.1, rim: 0.2, tex: weave(21, 0.1) });
+    // skirt: pleats that swing with each step
+    const n = 9, top = -10, hem = 2.5, x = (i, y) => (L + (W * i) / n) * (1 + ((y - top) / (hem - top)) * 0.13) + sway * ((y - top) / (hem - top)), pts = [[L, top]];
+    for (let i = 0; i <= n; i++) { pts.push([x(i, hem), hem - (i % n ? 0 : 1.5)]); if (i < n) pts.push([x(i + 0.5, hem), hem + 2.6]); } pts.push([L + W, top]);
+    form(g, poly(pts), [L - 6, top, W + 12, 18], '#5b4a63', { lw: 1.1, hi: 0.18, tex: (c) => {
+      for (let i = 0; i < n; i++) { c.fillStyle = css('#2c1f38', 0.34); c.fill(poly([[x(i + 0.62, top), top], [x(i + 1, top), top], [x(i + 1, hem + 3), hem + 3], [x(i + 0.55, hem + 3), hem + 3]])); }
+      c.strokeStyle = '#f3c6d4'; c.lineWidth = 1.5; c.beginPath(); pts.slice(1, -1).forEach(([a, b], i) => (i ? c.lineTo(a, b - 3) : c.moveTo(a, b - 3))); c.stroke();
+    } });
+    box(g, L + 0.5, top - 2, W - 1, 4, 2, '#463850', { lw: 0.8 });
+    if (!back) { g.translate(0, -2); const bx = T * 15; form(g, path(`M${bx} -16 c-6 -8 -14 -5 -12 1 c-1 5 6 5 12 -1 c6 6 13 6 12 1 c2 -6 -6 -9 -12 -1z`), [bx - 13, -23, 26, 14], '#5b4a63', { lw: 0.9, hi: 0.25 }); form(g, oval(bx, -14.5, 3.2), [bx - 3, -18, 7, 7], '#eebf5a', { lw: 0.8 }); strokeLine(g, [[bx, -14], [bx, -12.4]], '#7a4f1f', 1); g.translate(0, 2); }
+  }
+  ears(g, t) {
+    const tw = Math.max(0, Math.sin(t * 0.9) * 8 - 7) * Math.sin(t * 30) * 0.12; // a twitch now and then
+    for (const s of [-1, 1]) { g.save(); g.translate(s * 25, 3); g.rotate(s * 0.14 + (s > 0 ? tw : 0)); form(g, path('M-12 1 Q-9 -18 1 -25 Q10 -17 12 1z'), [-12, -25, 24, 26], '#f6b6c9', { lw: 1.2, rim: 0.2 }); g.fillStyle = '#fdeef1'; g.fill(path('M-6 0 Q-5 -11 0.5 -17 Q6 -10 6.5 0z')); g.restore(); }
   }
 
   face_(g, p, cx, ey, look, col, T) {
@@ -210,6 +240,7 @@ export class Character {
     }
     const h = this.headphones ? 'headphones' : look.hat;
     g.save(); g.translate(x, top);
+    if (look.outfit === 'femboy' && ['none', 'bow', 'headphones'].includes(h)) { if (h === 'none') curve(g, 'M-40 12 C-38 -5 38 -5 40 12', '#5b4a63', 3); this.ears(g, t); }
     if (h === 'headphones') { curve(g, 'M-42 24 C-46 -20 46 -20 42 24', '#4a3831', 6); curve(g, 'M-41 22 C-44 -17 44 -17 41 22', '#8a6a56', 2); for (const s of [-1, 1]) box(g, s * 43 - 6.5, 12, 13, 24, 6, '#5b4238', { hi: 0.26 }); }
     else if (h === 'beanie') { form(g, path('M-34 5 C-34 -27 34 -27 34 5z'), [-34, -20, 68, 26], '#8c8a5e', { tex: (c) => { for (let i = -6; i < 7; i++) curve(c, `M${i * 5} 5 Q${i * 4.4} -14 ${i * 1.4} -20`, css('#4b4a2c', 0.28), 1.4); } }); box(g, -37, -2, 74, 10, 5, '#a09d6e', { tex: weave(3, 0.2) }); form(g, oval(0, -22, 7), [-7, -29, 14, 14], '#ece0bb', { tex: weave(6, 0.3) }); }
     else if (h === 'sprout') { curve(g, 'M0 1 q-2 -9 1 -15', '#6d7a4c', 2.6); const w = Math.sin(t * 1.7) * 0.12; leaf(g, 1, -14, -0.5 + w, 17, 6, '#8aa05c'); leaf(g, 1, -14, -2.6 - w, 15, 5.4, '#7a9455'); }

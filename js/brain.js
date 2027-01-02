@@ -11,6 +11,7 @@ const LINES = {
   done: ['done for today!', 'ok, closing the laptop'], lunch: ['lunch time', 'hungry'], dinner: ['what shall i cook', 'smells good'], tired: ['im tired', 'getting sleepy...'], night: ['goodnight', 'night night'],
   tv: ['i love this one', 'ooh', 'just one episode'], read: ['good chapter', 'one more page'], window: ['pretty out there', 'the city is so quiet', 'hello, train'], nothing: ['...', 'hm', 'what was i doing'],
   rain: ['love the rain', 'cozy in here', 'listen to that'], storm: ['whoa', 'that was close', 'eep'], drizzle: ['oh, it is raining', 'rain! nice'],
+  femboy: ['nya~', 'hehe :3', 'skirt go spinny', 'do i look cute', 'mrrp'],
   plants: ['drink up', 'you grew!'], tidy: ['much better', 'where does all this dust come from'], tap: ['hehe', 'hi!', 'oh, hello', 'boop'], asleep: ['zz... mm?', 'five more minutes...', 'shh...'],
 };
 
@@ -335,7 +336,7 @@ export class Brain {
     this.sfx({ startled: 'eep', laugh: 'giggle' }[a] || 'happy');
     if (a === 'petted') for (let i = 0; i < 4; i++) this.W.emit('heart', h.x + rand(-34, 34), h.y + rand(-4, 12), { vy: -24 - rand(12), sway: 16, life: 1.7, size: rand(0.7, 1.2) });
     if (a === 'startled') this.W.emit('!', h.x + 6, h.y - 8, { vy: -8, life: 0.9 });
-    if (chance(0.45)) this.say(LINES.tap, this.t - this.lastSay > 5);
+    if (chance(0.45)) this.say((this.W.look?.outfit === 'femboy' ? LINES.femboy : LINES.tap), this.t - this.lastSay > 5);
   }
   tapThing(z, x, y) {
     this.sfx('tap'); for (let i = 0; i < 3; i++) this.W.emit('spark', x + rand(-14, 14), y + rand(-12, 6), { vy: -14, life: 0.8, size: rand(0.5, 0.9) });
