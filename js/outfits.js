@@ -102,6 +102,18 @@ export const OUTFITS = {
     },
   },
 
+  blackhoodie: {
+    label: 'Black hoodie', lines: ['all black', 'keeping it simple', 'low key', 'hood up, world off'],
+    leg: legwear('#3d3b42', '#f6f1e8', { cuff: '#333138' }), sleeve: long('#2f2d33', '#232127', null, acrossRib),
+    body(g, c) {
+      const o = c.T * 13; waist(g, '#3d3b42'); torso(g, '#2f2d33', { tex: weave(31, 0.1) }); box(g, L + 1, -3.4, W - 2, 4.4, 2, '#232127', { lw: 0.9, tex: rib });
+      if (c.back) { form(g, path('M-27 -24 Q-29 -8 0 -5 Q29 -8 27 -24z'), [-28, -24, 56, 19], '#29272d', { lw: 1.1, rim: 0.3 }); fold(g, 'M-18 -22 Q-16 -12 0 -10 Q16 -12 18 -22'); return; }
+      form(g, path(`M${o - 17} -11 L${o + 17} -11 L${o + 22} -3.6 L${o - 22} -3.6z`), [o - 22, -11, 44, 8], '#29272d', { lw: 0.9, rim: 0.3 });
+      form(g, path(`M${o - 33} -24 Q${o - 27} -12 ${o} -11.5 Q${o + 27} -12 ${o + 33} -24 Q${o + 20} -18.5 ${o} -18.5 Q${o - 20} -18.5 ${o - 33} -24z`), [o - 33, -24, 66, 13], '#3a373f', { lw: 1.1, rim: 0.34 });
+      for (const k of [-1, 1]) { const x = o + k * 7; strokeLine(g, [[x, -13], [x + c.sway * 0.25, -6.5]], '#55515b', 1.5); strokeLine(g, [[x + c.sway * 0.25, -6.6], [x + c.sway * 0.28, -5]], '#6d6874', 1.9); }
+    },
+  },
+
   varsity: {
     label: 'Varsity', lines: ['go team nap', 'number one fan', 'captain of snacks', 'nice jacket, right'],
     leg: legwear('#c9b28a', '#f6f1e8', { cuff: '#d8c49f' }), sleeve: long('#f1e6cf', '#2f4468', weave(33, 0.08), (c, x, y, w, h) => { c.fillStyle = '#e9b949'; c.fillRect(x + 1.8, y, 1.5, h); }),
@@ -183,6 +195,19 @@ export const OUTFITS = {
         strokeLine(g, [[o * 0.5 + k * 25, -4.5], [o * 0.5 + k * 36, -5]], '#232a3e', 1.3);
       }
       button(g, o + 2.5, -2.4, '#c9a25a', 1.3); form(g, path(`M${o * 0.5 + 30} -13 l2 -4 l2 2.5 l2.5 -2.5 l1.5 4z`), [o * 0.5 + 30, -17, 8, 4], '#f8f5ee', { lw: 0.7 });
+    },
+  },
+
+  pyjamas: {
+    label: 'Pyjamas', lines: ['so sleepy', 'jammies on', 'five more minutes', 'bedtime story?'],
+    leg: legwear('#a9bcd6', '#e9dcc4', { sole: '#b98d68', kind: 'welly', tall: 0.7, tex: stripes('#f4efe4', 4.4, 1.5, 1) }), sleeve: long('#a9bcd6', '#f4efe4', (c, x, y, w, h) => { c.fillStyle = '#f4efe4'; for (let i = 3; i < w; i += 6) c.fillRect(x + i, y, 1.8, h); }),
+    body(g, c) {
+      const o = c.T * 13, pin = (q) => { q.fillStyle = '#f4efe4'; for (let x = -42; x < 48; x += 7) q.fillRect(x, -24, 2, 30); };
+      waist(g, '#a9bcd6', pin); torso(g, '#a9bcd6', { end: 1.5, tex: pin }); strokeLine(g, [[L + 3, -0.6], [-L - 3, -0.6]], '#f4efe4', 1.6);
+      if (c.back) { box(g, -28, -24, 56, 4.4, 2, '#f4efe4', { lw: 0.9 }); return; }
+      strokeLine(g, [[o, -18], [o, 1]], css('#3f5372', 0.45), 1); for (const y of [-12, -6, -0.5]) button(g, o + 2.6, y, '#f8f3e8', 1.4);
+      for (const k of [-1, 1]) form(g, path(`M${o + k * 0.5} -15 L${o + k * 12} -24 L${o + k * 29} -24 Q${o + k * 27} -17 ${o + k * 15} -14z`), [o + Math.min(k * 0.5, k * 29), -24, 29, 10], '#f4efe4', { lw: 0.9, rim: 0.3 });
+      box(g, o * 0.5 + 21, -12.5, 12, 9, 2, '#b9c9df', { lw: 0.8 }); g.save(); g.translate(o * 0.5 + 27, -8); g.fillStyle = '#f0cf7a'; g.fill(path('M1.5 -3 A3 3 0 1 0 2.8 1.8 A2.4 2.4 0 1 1 1.5 -3z')); g.restore(); // a moon on the pocket
     },
   },
 

@@ -90,6 +90,10 @@ test('each sound keeps its own volume', () => {
   const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) };
   let s = load(); assert.ok(LEVEL_KEYS.length === 11 && LEVEL_KEYS.every((k) => s[k] === 0.7)); LEVEL_KEYS.forEach((k, i) => { s[k] = i / 10; }); save(s); s = load(); LEVEL_KEYS.forEach((k, i) => assert.equal(s[k], i / 10));
 });
+test('pyjamas in bed are on unless switched off', () => {
+  const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) };
+  assert.equal(load().bedWear, true); box['tinylife.v1'] = '{"v":2,"outfit":"suit"}'; assert.equal(load().bedWear, true); box['tinylife.v1'] = '{"v":2,"bedWear":false}'; assert.equal(load().bedWear, false); assert.ok(OUTFITS.pyjamas.body);
+});
 test('night hours can cross midnight', () => {
   const w = (h, m) => within(h * 60 + m, '22:30', '07:00'); assert.deepEqual([w(22, 29), w(22, 30), w(2, 0), w(6, 59), w(7, 0)], [false, true, true, true, false]); assert.ok(within(800, '13:00', '14:00') && !within(900, '13:00', '14:00'));
 });

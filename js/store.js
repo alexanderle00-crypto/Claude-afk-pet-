@@ -5,7 +5,7 @@ import { DEFAULT_SCHEDULE, tidySchedule } from './schedule.js';
 const KEY = 'tinylife.v1';
 export const DEFAULTS = {
   auto: true, manual: null, h24: null, seconds: true, sky: 'auto', rise: '', set: '', sound: true, ambience: true, music: true, muted: false, vFx: 0.8, vAmb: 0.8, vMus: 0.6, tape: 'auto', quiet: true, silent: false, weather: 'auto', night: false, nightAuto: false, nightFrom: '22:30', nightTo: '07:00', nightIn: false, vNight: 0.35, v: 2, motion: true, dim: true, wake: true,
-  name: "Claw'd", color: 'coral', hat: 'none', outfit: 'none', glasses: false, scarf: false,
+  name: "Claw'd", color: 'coral', hat: 'none', outfit: 'none', bedWear: true, glasses: false, scarf: false,
   wall: 'cream', rug: 'cream', blanket: 'oat', fairy: true, plants: true, posters: true, hinted: false,
   schedule: DEFAULT_SCHEDULE, ...Object.fromEntries(LEVEL_KEYS.map((k) => [k, LEVEL_DEFAULT])),
 };

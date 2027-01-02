@@ -37,7 +37,14 @@ const brain = new Brain(pet, world, {
 world.wx.onBolt = (near, delay) => { sound.thunder(near, delay); setTimeout(() => brain.thunder(near), delay * 1000 + 120); };
 const abed = () => brain.asleep || (brain.busy === 'sleep' && pet.at === 'bed'); // a sleepy grumble still counts as asleep
 const AUDIO = ['muted', 'sound', 'ambience', 'music', 'vFx', 'vAmb', 'vMus', 'tape', 'quiet', 'silent', ...LEVEL_KEYS], levels = () => Object.fromEntries(AUDIO.map((k) => [k, S[k]]));
-const look = () => ({ wall: S.wall, rug: S.rug, blanket: S.blanket, fairy: S.fairy, plants: S.plants, posters: S.posters, color: S.color, hat: S.hat, outfit: S.outfit, glasses: S.glasses, scarf: S.scarf });
+/** What he has on right now: pyjamas from bedtime until he is up, otherwise whatever was picked. */
+const bedtime = () => !brain.carry && (brain.busy === 'sleep' || pet.at === 'bed' || brain.status === 'off to bed' && pet.y < 400);
+const wearing = () => (S.bedWear && bedtime() ? 'pyjamas' : S.outfit);
+function dress() {
+  const w = wearing(); if (!world.look || world.look.outfit === w) return; world.look.outfit = w;
+  if (T > 1 && S.motion) for (let i = 0; i < 7; i++) world.emit('spark', pet.x + Math.random() * 90 - 45, pet.y - 15 - Math.random() * 55, { vy: -12, life: 0.9, size: 0.6 + Math.random() * 0.4 });
+}
+const look = () => ({ wall: S.wall, rug: S.rug, blanket: S.blanket, fairy: S.fairy, plants: S.plants, posters: S.posters, color: S.color, hat: S.hat, outfit: wearing(), glasses: S.glasses, scarf: S.scarf });
 
 /* ---------- keeping the screen on ---------- */
 const wake = { lock: null, state: 'wakeLock' in navigator ? 'off' : 'unsupported' };
@@ -160,7 +167,7 @@ function frame(ms) {
   const gap = S.night && !pet.moving ? 95 : !S.motion ? 66 : lively ? 0 : brain.busy === 'sleep' ? 48 : 31;
   if (ms - lastDraw < gap - 2) return; lastDraw = ms;
   const dt = Math.min(0.1, (ms - prev) / 1000); prev = ms; T += dt;
-  outside(dt); tickClock(); carry(); brain.t = T - dt; brain.update(dt); pet.update(dt, T); world.update(dt, T, pet); world.draw(pet, T, now());
+  outside(dt); tickClock(); carry(); brain.t = T - dt; brain.update(dt); pet.update(dt, T); dress(); world.update(dt, T, pet); world.draw(pet, T, now());
   if (bubble) {
     const b = $('bubble'); if (ms > bubble.until) { b.classList.remove('on'); bubble = null; } else {
       const h = pet.head(), p = world.toScreen(h.x, h.y - (pet.cap > 0.4 ? 34 : S.hat === 'none' ? 14 : 30)), half = bubble.w / 2, x = Math.max(half + 10, Math.min(innerWidth - half - 10, p.x));
