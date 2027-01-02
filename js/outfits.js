@@ -103,14 +103,21 @@ export const OUTFITS = {
   },
 
   blackhoodie: {
-    label: 'Black hoodie', lines: ['all black', 'keeping it simple', 'low key', 'hood up, world off'],
-    leg: legwear('#3d3b42', '#f6f1e8', { cuff: '#333138' }), sleeve: long('#2f2d33', '#232127', null, acrossRib),
+    label: 'Black hoodie', lines: ['all black', 'keeping it simple', 'low key', 'two sizes up'],
+    sleeve(g, len) { // wide, slouchy, and a little too long
+      form(g, path(`M-9 -10 Q${len * 0.3} -14.5 ${len - 11} -11.5 L${len - 9} 11.5 Q${len * 0.35} 16 -9 10z`), [-9, -14, len, 30], '#2f2d33', { lw: 1.2, rim: 0.24, line: 0.4 });
+      fold(g, `M${len - 17} -9 q-3 5 1 9`, 0.5); fold(g, `M${len - 22} 11 q1 -6 5 -8`, 0.5); form(g, rr(len - 12, -9.4, 5.5, 18.8, 2.6), [len - 12, -10, 6, 20], '#232127', { lw: 0.9, tex: acrossRib });
+    },
     body(g, c) {
-      const o = c.T * 13; waist(g, '#3d3b42'); torso(g, '#2f2d33', { tex: weave(31, 0.1) }); box(g, L + 1, -3.4, W - 2, 4.4, 2, '#232127', { lw: 0.9, tex: rib });
-      if (c.back) { form(g, path('M-27 -24 Q-29 -8 0 -5 Q29 -8 27 -24z'), [-28, -24, 56, 19], '#29272d', { lw: 1.1, rim: 0.3 }); fold(g, 'M-18 -22 Q-16 -12 0 -10 Q16 -12 18 -22'); return; }
-      form(g, path(`M${o - 17} -11 L${o + 17} -11 L${o + 22} -3.6 L${o - 22} -3.6z`), [o - 22, -11, 44, 8], '#29272d', { lw: 0.9, rim: 0.3 });
-      form(g, path(`M${o - 33} -24 Q${o - 27} -12 ${o} -11.5 Q${o + 27} -12 ${o + 33} -24 Q${o + 20} -18.5 ${o} -18.5 Q${o - 20} -18.5 ${o - 33} -24z`), [o - 33, -24, 66, 13], '#3a373f', { lw: 1.1, rim: 0.34 });
-      for (const k of [-1, 1]) { const x = o + k * 7; strokeLine(g, [[x, -13], [x + c.sway * 0.25, -6.5]], '#55515b', 1.5); strokeLine(g, [[x + c.sway * 0.25, -6.6], [x + c.sway * 0.28, -5]], '#6d6874', 1.9); }
+      const o = c.T * 13, s = c.sway * 0.6, pale = (d, a = 0.2, w = 1.2) => curve(g, d, css('#8f8a98', a), w);
+      box(g, L + 0.5 + s * 0.4, 2, W - 1, 6, 2.6, '#232127', { lw: 1, tex: rib });
+      // the cloth is wider than they are, and bunches up over the hem
+      form(g, path(`M-37 -23 L37 -23 Q44 -22 46 -14 Q${53 + s} -4 ${49 + s} 3 Q${46 + s} 7 ${38 + s} 4.5 Q${24 + s} 7.5 ${12 + s} 5 Q${s} 8 ${-12 + s} 5 Q${-24 + s} 7.5 ${-38 + s} 4.5 Q${-46 + s} 7 ${-49 + s} 3 Q${-53 + s} -4 -46 -14 Q-44 -22 -37 -23z`), [-52, -23, 104, 30], '#2f2d33', { lw: 1.3, hi: 0.16, lo: 0.16, rim: 0.26, tex: weave(61, 0.06) });
+      for (const k of [-1, 1]) { pale(`M${k * 46 + s} -6 Q${k * 40 + s} -1 ${k * 41 + s} 3`, 0.3); pale(`M${k * 37} -14 Q${k * 42} -8 ${k * 37 + s} -2`, 0.22); fold(g, `M${k * 30 + s} 5 Q${k * 32 + s} 0 ${k * 28} -3`, 0.6); fold(g, `M${k * 44 + s} 4 Q${k * 42 + s} -2 ${k * 45} -8`, 0.6); }
+      if (c.back) { form(g, path('M-29 -25 Q-32 -7 0 -3 Q32 -7 29 -25z'), [-31, -25, 62, 22], '#29272d', { lw: 1.2, rim: 0.34 }); pale('M-19 -22 Q-17 -11 0 -9 Q17 -11 19 -22', 0.3); return; }
+      form(g, path(`M${o - 17} -9 L${o + 17} -9 Q${o + 21} -4 ${o + 25 + s} 2.5 Q${o + s} 5 ${o - 25 + s} 2.5 Q${o - 21} -4 ${o - 17} -9z`), [o - 25, -9, 50, 13], '#29272d', { lw: 1, rim: 0.34 }); pale(`M${o - 14} -7.5 L${o + 14} -7.5`, 0.25, 0.9);
+      form(g, path(`M${o - 37} -25 Q${o - 32} -10 ${o} -9.5 Q${o + 32} -10 ${o + 37} -25 Q${o + 22} -18.5 ${o} -18.5 Q${o - 22} -18.5 ${o - 37} -25z`), [o - 37, -25, 74, 16], '#3a373f', { lw: 1.2, rim: 0.36 }); pale(`M${o - 27} -19 Q${o - 15} -13 ${o} -13`, 0.25); // a heavy hood
+      for (const k of [-1, 1]) { const x = o + k * 7; strokeLine(g, [[x, -11.5], [x + s * 0.5, -3.5]], '#5d5964', 1.6); }
     },
   },
 
