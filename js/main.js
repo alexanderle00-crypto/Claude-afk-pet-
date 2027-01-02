@@ -109,12 +109,21 @@ addEventListener('resize', later); addEventListener('orientationchange', later);
 /* ---------- touch ---------- */
 let drag = null; const cv = $('stage');
 cv.addEventListener('pointerdown', (e) => { if (S.night) { keepAwake(); ui.wake(); return; } // in the dark a touch only brings up the buttons
-  drag = { x: e.clientX, y: e.clientY, cam: world.cam.x, moved: false }; cv.setPointerCapture?.(e.pointerId); keepAwake(); ui.wake(); });
+  const at = world.toRoom(e.clientX, e.clientY), h = pet.head(), on = brain.carry || (Math.abs(at.x - pet.x) < 58 && at.y > h.y - 14 && at.y < pet.y + 12);
+  drag = { x: e.clientX, y: e.clientY, cam: world.cam.x, moved: false, on, id: e.pointerId }; if (on) { const d = drag; d.cx = d.x; d.cy = d.y; setTimeout(() => { if (drag === d && !d.up) lift(d); }, 260); } cv.setPointerCapture?.(e.pointerId); keepAwake(); ui.wake(); });
 // Safari only counts a touch once the finger lifts, so sound starts there.
 for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => sound.unlock(), { capture: true, passive: true });
-cv.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 12) drag.moved = true; if (drag.moved) { world.cam.dragging = true; world.cam.panTo = drag.cam - dx / world.scale * 1.15; } });
+/** Hold him, or start to drag, and he comes along with the finger. */
+function lift(d) { d.up = true; const p = world.toRoom(d.cx, d.cy); brain.grab(p.x, p.y - 6); navigator.vibrate?.(12); }
+function carry() { // the room moves under the finger, so this runs every frame
+  const d = drag; if (!d?.up) return; const p = world.toRoom(d.cx, d.cy), edge = Math.min(90, innerWidth * 0.12), go = d.cx < edge ? -1 : d.cx > innerWidth - edge ? 1 : 0;
+  if (go) { world.cam.panTo = world.cam.x + go * 210; world.cam.panUntil = T + 0.35; } else if (world.viewW > 900 && world.cam.panUntil < T) world.cam.panTo = world.cam.x;
+  brain.drag(p.x, p.y - 6);
+}
+cv.addEventListener('pointermove', (e) => { if (!drag || e.pointerId !== drag.id) return; if (drag.on) { drag.cx = e.clientX; drag.cy = e.clientY; if (!drag.up && Math.hypot(drag.cx - drag.x, drag.cy - drag.y) > 9) lift(drag); return; } const dx = e.clientX - drag.x; if (Math.abs(dx) > 12) drag.moved = true; if (drag.moved) { world.cam.dragging = true; world.cam.panTo = drag.cam - dx / world.scale * 1.15; } });
 const up = (e) => {
-  if (!drag) return; const d = drag; drag = null;
+  if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null;
+  if (d.up) { brain.drop(); ui.wake(); return; }
   if (d.moved) { world.cam.dragging = false; world.cam.panUntil = T + 7; const max = 2220 - world.viewW; world.cam.panTo = Math.max(0, Math.min(max, world.cam.panTo)); if (world.viewW > 900) { const go = e.clientX - d.x; if (Math.abs(go) > 50) world.cam.panTo = go < 0 ? max : 0; } return; }
   if (e.type === 'pointercancel') return;
   const p = world.toRoom(e.clientX, e.clientY), h = pet.head();
@@ -147,11 +156,11 @@ function frame(ms) {
   requestAnimationFrame(frame);
   if (document.hidden || !world.rooms) return;
   // Full speed while something is happening, half speed while it sits still: kinder to a phone left on all day.
-  const lively = pet.moving || pet.hop || world.cam.dragging || Math.abs(world.cam.v || 0) > 6 || brain.react || ['dance', 'jump', 'spin'].includes(pet.anim);
+  const lively = brain.carry || pet.moving || pet.hop || world.cam.dragging || Math.abs(world.cam.v || 0) > 6 || brain.react || ['dance', 'jump', 'spin'].includes(pet.anim);
   const gap = S.night && !pet.moving ? 95 : !S.motion ? 66 : lively ? 0 : brain.busy === 'sleep' ? 48 : 31;
   if (ms - lastDraw < gap - 2) return; lastDraw = ms;
   const dt = Math.min(0.1, (ms - prev) / 1000); prev = ms; T += dt;
-  outside(dt); tickClock(); brain.t = T - dt; brain.update(dt); pet.update(dt, T); world.update(dt, T, pet); world.draw(pet, T, now());
+  outside(dt); tickClock(); carry(); brain.t = T - dt; brain.update(dt); pet.update(dt, T); world.update(dt, T, pet); world.draw(pet, T, now());
   if (bubble) {
     const b = $('bubble'); if (ms > bubble.until) { b.classList.remove('on'); bubble = null; } else {
       const h = pet.head(), p = world.toScreen(h.x, h.y - (pet.cap > 0.4 ? 34 : S.hat === 'none' ? 14 : 30)), half = bubble.w / 2, x = Math.max(half + 10, Math.min(innerWidth - half - 10, p.x));

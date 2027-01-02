@@ -273,7 +273,7 @@ export class World {
 
   actor(C, t) {
     const st = this.s, inBed = st.blanket > 0.03, h = C.head();
-    const x = Math.max(0, C.x - 105), y = Math.max(0, Math.min(h.y - 62, C.y - 170)), w = 210, hh = Math.min(H, C.y + 26) - y;
+    const up = C.hang !== 0, r = up ? 165 : 105, x = Math.max(0, C.x - r), y = Math.max(0, Math.min(h.y - 62, C.y - 170)), w = r * 2, hh = Math.min(H, (up ? C.ground : C.y) + 26) - y;
     this.litDraw(x, y, w, hh, (g) => {
       const lift = C.p.lift + Math.max(0, C.ground - C.y);
       if (!inBed && !C.p.sit) shadow(g, C.x + C.p.ox, C.ground, 56 * (1 - lift / 160), 7, 0.5 * (1 - lift / 90));

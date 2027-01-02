@@ -7,6 +7,7 @@ import { rand, pick, chance, clamp, lerp } from './util.js';
 
 const WALK = 88;
 const LINES = {
+  lifted: ['woah!', 'up i go', 'hey!', 'im flying', 'put me down? no wait'], lifted2: ['huh?! what', 'i was asleep...', 'mmh?!'], gentle: ['this is nice', 'hehe', 'nice view', 'again', 'left a bit'], fast: ['WHEEE', 'aaaaa', 'too fast!!', 'my tummy', 'slow dooown'], dropped: ['oof', 'again!', 'phew. floor', 'that was fun'], shaken: ['everything is spinning', 'i see stars', 'never again. ok maybe'],
   wake: ['morning...', 'five more minutes', 'mmh. hello'], coffee: ['need coffee', 'coffee first', 'the good beans'], sip: ['ahh', 'perfect', 'so warm'],
   work: ['back to work', 'ok. focus', 'where was i'], working: ['just one more thing...', 'it compiles!', 'hmm', 'who wrote this. oh', 'one tiny fix'],
   done: ['done for today!', 'ok, closing the laptop'], lunch: ['lunch time', 'hungry'], dinner: ['what shall i cook', 'smells good'], tired: ['im tired', 'getting sleepy...'], night: ['goodnight', 'night night'],
@@ -50,6 +51,7 @@ export class Brain {
 
   /** Tidy up whatever a previous activity left half done. */
   reset() {
+    if (this.carry) { this.carry = null; this.C.hang = 0; this.C.rush = 0; this.C.y = this.C.ground = LANE; }
     const s = this.W.s, C = this.C; s.fridgeT = 0; s.pan = null; s.chop = false; s.brewing = null; s.cup = null; s.meal = null; s.tvT = 0;
     C.held = null; C.moving = false; C.headphones = false; C.p.lift = C.p.lift || 0; this.zz = 0;
   }
@@ -66,6 +68,7 @@ export class Brain {
 
   update(dt) {
     this.t += dt; const C = this.C;
+    if (this.carry) return this.carried(Math.min(dt, 0.05));
     if (!this.manual) {
       const b = blockAt(this.io.schedule(), this.io.now());
       if (this.io.auto() && b.key !== this.block.key && !C.hop && !this.react) { this.block = b; this.off = {}; this.clearOverrides(); this.reset(); this.begin(b.act, true, false); }
@@ -325,6 +328,42 @@ export class Brain {
     const C = this.C; if (C.hop) return false;
     if (!this.react) this.react = { anim: C.anim, t0: C.t0, moving: C.moving, at: this.t }; Object.assign(this.react, { left: secs, then });
     C.moving = false; this.replay(anim); return true;
+  }
+  /** Lifted by a finger, which holds him by the top of his head. He hangs from it and swings. */
+  grab(x, y) {
+    const C = this.C, slept = this.asleep || C.at === 'bed'; if (this.carry) { Object.assign(this.carry, { free: false, x, y }); return; }
+    const h = C.head(); this.react = null; this.gen = null; this.wait = 0; this.reset(); C.hop = null; C.at = null; C.sit = 0; C.capOn = false; C.sleepy = 0; this.W.s.blanketT = 0;
+    if (this.busy === 'sleep' || this.busy === 'desk') this.busy = 'bedroom'; this.status = 'up in the air';
+    this.carry = { x, y, px: h.x, py: h.y, vx: 0, vy: 0, spin: 0, shaken: 0, calm: 0, free: false }; C.hang = 0.0001; C.ground = LANE; C.face = 0; this.replay('held');
+    this.sfx(slept ? 'mumble' : 'eep'); this.say(slept ? LINES.lifted2 : LINES.lifted, true);
+  }
+  drag(x, y) { if (this.carry && !this.carry.free) { this.carry.x = x; this.carry.y = y; } }
+  drop() { const c = this.carry; if (c) { c.free = true; c.vx = clamp(c.vx, -650, 650); c.vy = clamp(c.vy, -520, 520); } }
+  carried(dt) {
+    const c = this.carry, C = this.C, ox = c.px, oy = c.py, L = 82;
+    if (c.free) { c.vy += 1500 * dt; c.px += c.vx * dt; c.py += c.vy * dt; c.vx *= Math.exp(-0.7 * dt); } else {
+      const a = 1 - Math.exp(-20 * dt), v = 1 - Math.exp(-12 * dt); c.px += (c.x - c.px) * a; c.py += (c.y - c.py) * a; c.vx += ((c.px - ox) / dt - c.vx) * v; c.vy += ((c.py - oy) / dt - c.vy) * v;
+    }
+    if (c.px < 52 || c.px > 2168) { c.px = clamp(c.px, 52, 2168); if (c.free) { c.vx *= -0.5; this.sfx('tap'); } } c.py = Math.max(20, c.py);
+    // a loose pendulum: fast moves fling him out behind the finger, then he sways back
+    const lean = c.free ? 0 : clamp(c.vx / 620, -1.05, 1.05); c.spin += ((lean - C.hang) * (c.free ? 150 : 74) - c.spin * (c.free ? 16 : 3.4)) * dt; C.hang = clamp(C.hang + c.spin * dt, -1.2, 1.2) || 0.0001;
+    const speed = Math.hypot(c.vx, c.vy), r = clamp((speed - 90) / 850 + Math.abs(c.spin) * 0.03); C.rush += (r - C.rush) * (1 - Math.exp(-(r > C.rush ? 12 : 2.6) * dt)); C.face = clamp(c.vx / 500, -0.5, 0.5);
+    c.shaken = clamp(c.shaken + (C.rush > 0.55 ? dt * 0.55 : -dt * 0.16)); c.calm = C.rush < 0.25 ? c.calm + dt : 0;
+    if (!c.free) {
+      if (C.rush > 0.6 && this.t > (c.yell || 0)) { c.yell = this.t + 2.6; this.sfx(chance(0.5) ? 'whoosh' : 'eep'); this.say(LINES.fast, true); }
+      if (c.calm > 2.2 && this.t > (c.hum || 0)) { c.hum = this.t + rand(5, 8); this.sfx('giggle'); this.say(LINES.gentle, true); this.W.emit('heart', c.px + rand(-24, 24), c.py + 6, { vy: -22, sway: 14, life: 1.6, size: 0.8 }); }
+    }
+    let y = c.py + Math.cos(C.hang) * L; if (y > LANE) { // feet on the floor
+      if (!c.free) { c.py += LANE - y; y = LANE; } else if (c.vy > 420 && !c.bounced) { c.bounced = true; this.sfx('land'); C.p.sy = 0.72; C.p.sx = 1.16; c.vy *= -0.32; c.vx *= 0.5; c.py += LANE - y; y = LANE; } else return this.landed(c);
+    }
+    C.x = c.px - Math.sin(C.hang) * L; C.y = y;
+  }
+  landed(c) {
+    const C = this.C, me = this, dazed = c.shaken > 0.5; this.carry = null; C.x = clamp(c.px, 52, 2168); C.y = C.ground = LANE; C.hang = 0; C.rush = 0; C.p.sy = 0.76; C.p.sx = 1.14; C.p.walk = 0; this.sfx('land');
+    this.run((function* () {
+      me.play(dazed ? 'dizzy' : 'laugh'); me.sfx(dazed ? 'dizzy' : 'giggle'); me.say(dazed ? LINES.shaken : LINES.dropped, true); yield dazed ? 2.6 : 1.3; me.play('idle'); yield 0.5;
+      if (me.manual) yield* me.forever(me.manual); me.begin(me.block.act, true); yield 0;
+    })());
   }
   tapResident() {
     const C = this.C, h = C.head(); this.taps = this.taps.filter((x) => this.t - x < 6); this.taps.push(this.t);

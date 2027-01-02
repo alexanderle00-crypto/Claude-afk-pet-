@@ -48,6 +48,8 @@ export const ANIMS = {
   laugh: (t) => ({ turn: 0.4, happy: 1, mouth: 0.45, oy: -Math.abs(wave(t, 9, 2.4)), blush: 1, aL: 0.1, aR: 0.1 }),
   wave: (t) => ({ aR: 0.85 + wave(t, 9, 0.4), eR: 7, happy: 1, smile: 1, rot: -0.04, blush: 0.8 }),
   jump: (t) => { const p = (t % 0.62) / 0.62, a = Math.sin(p * Math.PI); return { lift: a * 21, sy: 0.93 + a * 0.13, sx: 1.05 - a * 0.08, aL: 0.9 * a, aR: 0.9 * a, eL: 5, eR: 5, happy: 1, smile: 1, blush: 1 }; },
+  // Picked up. r is how fast the finger moves: a gentle dangle at 0, flailing and wide-eyed at 1.
+  held: (t, r = 0) => ({ walk: 0.25 + r * 0.75, aL: lerp(0.35, 1.15, r) + wave(t, 5 + r * 16, 0.12 + r * 0.38), aR: lerp(0.35, 1.15, r) + wave(t, 5 + r * 16, 0.12 + r * 0.38, 1.6), eL: 3, eR: 3, open: 1 + r * 0.32, mouth: r > 0.3 ? r * 0.85 : 0, smile: r > 0.3 ? 0 : 0.9, blush: 0.5 + (1 - r) * 0.4, sy: 1.05 + r * 0.05, sx: 0.97 - r * 0.03, happy: r < 0.3 && t % 4 > 2.6 ? 1 : 0, lookY: 0.3 }),
   petted: (t) => ({ happy: 1, blush: 1.2, smile: 0.8, sy: 0.93 + wave(t, 7, 0.025), sx: 1.04, rot: wave(t, 3.5, 0.05), aL: -0.3, aR: -0.3 }),
   dance: (t) => { const b = t * 7.4; return { rot: Math.sin(b / 2) * 0.13, oy: -Math.abs(Math.sin(b / 2)) * 7, aL: Math.sin(b / 2) > 0 ? 1 : -0.2, aR: Math.sin(b / 2) > 0 ? -0.2 : 1, eL: 4, eR: 4, happy: 1, smile: 1, turn: Math.sin(b / 4) * 0.7, walk: 0.35, blush: 0.8 }; },
   spin: (t) => ({ turn: Math.cos(t * 7), back: Math.sin(t * 7) > 0.2 ? 1 : 0, aL: 0.4, aR: 0.4, oy: -Math.abs(Math.sin(t * 7)) * 4 }),
@@ -68,13 +70,13 @@ export class Character {
   constructor() {
     this.x = 700; this.y = 441; this.p = { ...REST }; this.anim = 'idle'; this.t0 = 0; this.phase = 0;
     this.sit = 0; this.face = 0; this.held = null; this.mood = 0; this.sleepy = 0; this.zoom = 1;
-    this.blink = 2; this.gaze = { x: 0, y: 0, next: 1 }; this.speed = 0; this.moving = false; this.hatT = 0; this.flip = 0; this.cap = 0;
+    this.blink = 2; this.gaze = { x: 0, y: 0, next: 1 }; this.speed = 0; this.moving = false; this.hatT = 0; this.flip = 0; this.cap = 0; this.hang = 0; this.rush = 0;
   }
   play(name, now) { if (this.anim !== name) { this.anim = name; this.t0 = now; } }
   replay(name, now) { this.anim = name; this.t0 = now; }
 
   update(dt, now) {
-    const q = { ...REST, turn: this.face, sit: this.sit, ...(ANIMS[this.anim] || ANIMS.idle)(now - this.t0) };
+    const q = { ...REST, turn: this.face, sit: this.sit, ...(ANIMS[this.anim] || ANIMS.idle)(now - this.t0, this.rush) };
     if (this.anim === 'walk') q.turn = this.face;
     // eyes wander, and blink, on their own clock
     this.gaze.next -= dt;
@@ -88,17 +90,18 @@ export class Character {
       const rate = FAST[k] || 11, a = 1 - Math.exp(-rate * dt);
       this.p[k] += ((q[k] ?? REST[k]) - this.p[k]) * a;
     }
+    if (this.anim === 'held') this.phase += dt * (3 + this.rush * 17);
     if (this.moving) this.phase += dt * (6 + this.speed * 0.055);
     this.cap += ((this.capOn ? 1 : 0) - this.cap) * (1 - Math.exp(-7 * dt));
   }
 
   /** Top-of-head position in room units, for speech bubbles and hearts. */
-  head() { const p = this.p; return { x: this.x + p.ox + p.rot * 70, y: this.y - p.lift - ((lerp(15, 4, p.sit) + BH * p.sy) * SCALE) }; }
+  head() { const p = this.p; if (this.hang) return { x: this.x + Math.sin(this.hang) * 82, y: this.y - Math.cos(this.hang) * 82 }; return { x: this.x + p.ox + p.rot * 70, y: this.y - p.lift - ((lerp(15, 4, p.sit) + BH * p.sy) * SCALE) }; }
 
   draw(g, look, t) {
     const p = this.p, col = COLORS[look.color] || COLORS.coral, T = clamp(p.turn, -1, 1), dir = Math.sign(T) || 1;
     g.save();
-    g.translate(this.x + p.ox, this.y - p.lift + p.oy); g.scale(SCALE, SCALE);
+    g.translate(this.x + p.ox, this.y - p.lift + p.oy); if (this.hang) g.rotate(this.hang); g.scale(SCALE, SCALE);
     const bob = p.walk * Math.abs(Math.sin(this.phase)) * 2.6;
 
     /* legs */

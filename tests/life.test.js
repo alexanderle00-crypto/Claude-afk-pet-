@@ -97,3 +97,13 @@ test('an outfit is remembered, and an unknown one is dropped', () => {
   const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) };
   let s = load(); assert.equal(s.outfit, 'none'); for (const [k, o] of Object.entries(OUTFITS)) { s.outfit = k; save(s); assert.equal(load().outfit, k); assert.ok(o.label && o.body && o.lines.length > 3); } box['tinylife.v1'] = '{"v":2,"outfit":"cape"}'; assert.equal(load().outfit, 'none');
 });
+test('picked up from anything, swung about and dropped, and the day goes on', () => {
+  for (const from of [2, 7, 10, 13, 20]) for (const fast of [0, 1]) {
+    const L = life(from), { B, C } = L; L.run(3); const h = C.head(); B.grab(h.x, h.y); let t = 0, far = 0, rush = 0, high = 999; const x0 = clamp01(h.x);
+    for (let i = 0; i < 240; i++) { t += 0.02; B.drag(x0 + Math.sin(t * (fast ? 9 : 0.8)) * (fast ? 190 : 40), 200); B.update(0.02); C.update(0.02, B.t); if (i > 90) { far = Math.max(far, Math.abs(C.hang)); rush = Math.max(rush, C.rush); } // once the first lift is over
+      high = Math.min(high, C.y); assert.ok(Number.isFinite(C.x + C.y + C.hang) && C.y <= 441.01); }
+    assert.ok(high < 330, 'off the floor'); assert.ok(fast ? far > 0.6 && rush > 0.6 : far < 0.3 && rush < 0.3, `swings with speed: ${far} ${rush}`);
+    B.drop(); for (let i = 0; i < 150 && B.carry; i++) { B.update(0.02); C.update(0.02, B.t); } assert.equal(B.carry, null); assert.equal(C.y, 441); assert.equal(C.hang, 0); L.run(40); assert.notEqual(B.status, 'up in the air');
+  }
+});
+const clamp01 = (x) => Math.min(1900, Math.max(300, x));
