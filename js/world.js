@@ -70,7 +70,7 @@ export class World {
     this.scale = s; this.top = (h - s * H) * (this.wide ? 0.3 : 1); this.viewW = w / s;
     const k = Math.min(MAX_K, s * dpr);
     if (!this.k || Math.abs(k - this.k) > 0.12) { this.k = k; this.stale = true; }
-    this.cam.ready = false;
+    this.cam.ready = false; this.view = { s, x: this.cam.x, top: this.top, w: this.viewW };
   }
   paint(look) {
     const k = this.k, o = { ...look }; this.look = o; this.stale = false;
@@ -150,7 +150,7 @@ export class World {
     }
     this.lastLight = now;
   }
-  visible() { const a = this.cam.x, b = a + this.viewW, v = []; if (a < BW) v.push(0); if (b > KX) v.push(1); return v; }
+  visible() { const a = this.view.x, b = a + this.view.w, v = []; if (a < BW) v.push(0); if (b > KX) v.push(1); return v; }
 
   /* ---------- per-frame state ---------- */
   update(dt, now, C) {
@@ -163,14 +163,17 @@ export class World {
 
     /* camera: settle on the room, lean towards the resident, follow through doors */
     const cam = this.cam, vw = this.viewW, room = C.x < BW - 13 ? 0 : 1, R = ROOMS[room];
+    const n = smooth(this.night), zoom = lerp(1, this.tall ? 1.3 : 1.75, n), near = vw / zoom; // at night the camera comes in close and keeps the resident in the middle
     let to;
     if (vw > R.w * 0.86) to = R.x + (R.w - vw) / 2 + (C.x - R.x - R.w / 2) * 0.09;
     else to = C.x - vw / 2 + C.p.turn * vw * 0.07;
-    if (now < cam.panUntil || cam.dragging) to = cam.panTo; else cam.pan = 0;
-    to = clamp(to, 0, Math.max(0, W - vw)); if (vw > W) to = (W - vw) / 2;
-    if (!cam.ready) { cam.x = to; cam.v = 0; cam.ready = true; }
-    const kf = cam.dragging ? 160 : 5.2, damp = 2 * Math.sqrt(kf); cam.v += ((to - cam.x) * kf - cam.v * damp) * Math.min(dt, 0.04); cam.x += cam.v * Math.min(dt, 0.04); cam.room = room;
-    if (cam.x < 0 || cam.x > W - vw) cam.x = clamp(cam.x, 0, Math.max(0, W - vw));
+    if (n < 0.5 && (now < cam.panUntil || cam.dragging)) to = cam.panTo; else cam.pan = 0;
+    to = lerp(to, C.x - vw / 2, n); const lo = (near - vw) / 2, hi = W - (near + vw) / 2; to = near > W ? (W - vw) / 2 : clamp(to, lo, hi);
+    if (!cam.ready) { cam.x = to; cam.y = C.y; cam.v = 0; cam.ready = true; }
+    const kf = cam.dragging ? 160 : lerp(5.2, 70, n), damp = 2 * Math.sqrt(kf); cam.v += ((to - cam.x) * kf - cam.v * damp) * Math.min(dt, 0.04); cam.x += cam.v * Math.min(dt, 0.04); cam.room = room;
+    if (near <= W) cam.x = clamp(cam.x, lo, hi);
+    cam.y += (C.y - cam.y) * Math.min(1, dt * 3); const s = this.scale * zoom;
+    this.view = { s, x: cam.x + (vw - near) / 2, w: near, top: lerp(this.top, Math.max(this.vh - H * s, this.vh * (this.tall ? 0.74 : 0.94) - cam.y * s), n) };
 
     for (const p of this.parts) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx += Math.sin(p.age * 3 + p.seed) * dt * (p.sway || 0); if (p.g) p.vy += p.g * dt; }
     this.parts = this.parts.filter((p) => p.age < p.life);
@@ -195,17 +198,17 @@ export class World {
 
   /* ---------- drawing ---------- */
   draw(C, t, date) {
-    const c = this.c, S = this.scale * this.dpr, cam = this.cam, st = this.s, sky = this.sky, vis = this.visible(), now = t;
+    const c = this.c, V = this.view, S = V.s * this.dpr, cam = this.cam, st = this.s, sky = this.sky, vis = this.visible(), now = t;
     this.relight(now);
-    const still = Math.abs(cam.v || 0) < 0.4, ox = still ? Math.round(cam.x * S) : cam.x * S, oy = Math.round(this.top * this.dpr);
+    const still = Math.abs(cam.v || 0) < 0.4, ox = still ? Math.round(V.x * S) : V.x * S, oy = Math.round(V.top * this.dpr);
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
     c.fillStyle = '#1a1210'; c.fillRect(0, 0, this.cv.width, this.cv.height);
     c.setTransform(S, 0, 0, S, -ox, oy);
 
-    for (const r of vis) this.city.draw(c, WINDOWS[r], sky, this.motion ? t : 0, cam.x - (r ? KX : 0), this.wx);
+    for (const r of vis) this.city.draw(c, WINDOWS[r], sky, this.motion ? t : 0, V.x - (r ? KX : 0), this.wx);
     for (const r of vis) {
       const sp = this.rooms[r];
-      if (this.top > 0) sp.extend(c, this.top / this.scale);
+      if (V.top > 0) sp.extend(c, V.top / V.s);
       sp.draw(c);
     }
     for (const q of this.curtains) if (vis.includes(q.room)) this.drawCurtain(q, t);
@@ -233,7 +236,7 @@ export class World {
     if (vis.includes(0) && !over) this.chair.draw(c);
     this.actor(C, t);
     if (over) this.chair.draw(c);
-    if (vis.length > 1 || cam.x + this.viewW > 1092) { this.lintel.draw(c); if (this.top > 0) { c.save(); c.beginPath(); c.rect(1100, -this.top / this.scale - 2, 26, this.top / this.scale + 4); c.clip(); this.lintel.extend(c, this.top / this.scale); c.restore(); } }
+    if (vis.length > 1 || V.x + V.w > 1092) { this.lintel.draw(c); if (V.top > 0) { c.save(); c.beginPath(); c.rect(1100, -V.top / V.s - 2, 26, V.top / V.s + 4); c.clip(); this.lintel.extend(c, V.top / V.s); c.restore(); } }
     if (vis.includes(1)) this.table.draw(c);
     this.air(vis, t, C);
     if (this.night > 0.01) { c.globalCompositeOperation = 'multiply'; c.fillStyle = css(mix('#ffffff', '#ff4a30', this.night)); c.setTransform(1, 0, 0, 1, 0, 0); c.fillRect(0, 0, this.cv.width, this.cv.height); c.globalCompositeOperation = 'source-over'; } // red light is easiest on sleepy eyes
@@ -320,6 +323,6 @@ export class World {
     }
   }
   /** Screen point to room point, and back. */
-  toRoom(x, y) { return { x: x / this.scale + this.cam.x, y: (y - this.top) / this.scale }; }
-  toScreen(x, y) { return { x: (x - this.cam.x) * this.scale, y: y * this.scale + this.top }; }
+  toRoom(x, y) { return { x: x / this.view.s + this.view.x, y: (y - this.view.top) / this.view.s }; }
+  toScreen(x, y) { return { x: (x - this.view.x) * this.view.s, y: y * this.view.s + this.view.top }; }
 }
